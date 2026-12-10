@@ -1,0 +1,396 @@
+import { useEffect, useState } from 'react';
+import type { AppState, Course, CourseBlueprint, Route } from './types';
+import { createCourse, emptyProgress, loadState, saveState, touchCourse } from './lib/store';
+import type { LessonPatch } from './lib/lessonMaterial';
+import { scheduleKey } from './lib/schedule';
+import { createDemoCourse, DEMO_COURSE_ID } from './data/demo';
+import { Header } from './components/Header';
+import { CourseSidebar } from './components/CourseSidebar';
+import { Footer } from './components/Footer';
+import { LandingView } from './views/LandingView';
+import { DashboardView } from './views/DashboardView';
+import { ImportView } from './views/ImportView';
+import { CourseView } from './views/CourseView';
+import { LessonView } from './views/LessonView';
+import { FormatView } from './views/FormatView';
+
+function parseHash(hash: string): Route {
+  const path = hash.replace(/^#/, '') || '/';
+  if (path === '/') return { name: 'library' };
+  if (path === '/import') return { name: 'import' };
+  if (path === '/format') return { name: 'format' };
+  if (path === '/welcome') return { name: 'welcome' };
+  if (path === '/demo') return { name: 'demo' };
+  const match = /^\/course\/([\w-]+)$/.exec(path);
+  if (match) return { name: 'course', id: match[1] };
+  const lessonMatch = /^\/course\/([\w-]+)\/lesson\/(\d+)\/(\d+)$/.exec(path);
+  if (lessonMatch) {
+    return {
+      name: 'lesson',
+      courseId: lessonMatch[1],
+      moduleIndex: Number(lessonMatch[2]),
+      lessonIndex: Number(lessonMatch[3]),
+    };
+  }
+  return { name: 'notFound' };
+}
+
+function navigate(path: string): void {
+  if (window.location.hash === `#${path}`) return;
+  window.location.hash = path;
+}
+
+function NotFoundView({ message }: { message?: string }) {
+  return (
+    <div className="mx-auto max-w-xl px-5 py-24 text-center">
+      <p className="font-display text-6xl text-clay">404</p>
+      <h1 className="mt-4 font-display text-3xl tracking-tight">Страница не нашлась</h1>
+      <p className="mt-3 text-sm leading-relaxed text-muted">
+        {message ?? 'Возможно, ссылка устарела или курс был удалён.'}
+      </p>
+      <a
+        href="#/"
+        className="mt-6 inline-flex rounded-full bg-accent px-5 py-2.5 text-sm font-medium text-white transition hover:bg-accent-strong"
+      >
+        На главную
+      </a>
+    </div>
+  );
+}
+
+export default function App() {
+  const [state, setState] = useState<AppState>(() => loadState());
+  const [route, setRoute] = useState<Route>(() => parseHash(window.location.hash));
+
+  useEffect(() => {
+    const onHashChange = () => setRoute(parseHash(window.location.hash));
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  useEffect(() => {
+    saveState(state);
+  }, [state]);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    if (route.name === 'course') {
+      setState((prev) => touchCourse(prev, route.id));
+    }
+    if (route.name === 'lesson') {
+      setState((prev) => touchCourse(prev, route.courseId));
+    }
+    if (route.name === 'demo') {
+      handleOpenDemo();
+    }
+  }, [route]);
+
+
+  function handleImport(blueprint: CourseBlueprint) {
+    const course = createCourse(blueprint, 'import');
+    setState((prev) => ({
+      ...prev,
+      courses: [course, ...prev.courses],
+      progress: { ...prev.progress, [course.id]: emptyProgress() },
+    }));
+    navigate(`/course/${course.id}`);
+  }
+
+  function handleOpenDemo() {
+    const existing = state.courses.find((course) => course.id === DEMO_COURSE_ID);
+    if (existing) {
+      navigate(`/course/${existing.id}`);
+      return;
+    }
+    const course = createDemoCourse();
+    setState((prev) => ({
+      ...prev,
+      courses: [course, ...prev.courses],
+      progress: { ...prev.progress, [course.id]: emptyProgress() },
+    }));
+    navigate(`/course/${course.id}`);
+  }
+
+  function handleDelete(course: Course) {
+    const confirmed = window.confirm(
+      `Удалить курс «${course.title}»? Прогресс и заметки тоже исчезнут.`,
+    );
+    if (!confirmed) return;
+
+    setState((prev) => {
+      const progress = { ...prev.progress };
+      delete progress[course.id];
+      const schedule = Object.fromEntries(
+        Object.entries(prev.schedule).filter(([key]) => !key.startsWith(`${course.id}::`)),
+      );
+      return {
+        ...prev,
+        courses: prev.courses.filter((item) => item.id !== course.id),
+        progress,
+        schedule,
+      };
+    });
+
+    if (route.name === 'course' && route.id === course.id) navigate('/');
+  }
+
+  function handleMoveLesson(courseId: string, lessonKey: string, iso: string) {
+    setState((prev) => ({
+      ...prev,
+      schedule: { ...prev.schedule, [scheduleKey(courseId, lessonKey)]: iso },
+    }));
+  }
+
+  function handleResetLesson(courseId: string, lessonKey: string) {
+    setState((prev) => {
+      const schedule = { ...prev.schedule };
+      delete schedule[scheduleKey(courseId, lessonKey)];
+      return { ...prev, schedule };
+    });
+  }
+
+  function handleToggleDone(courseId: string, key: string, done: boolean) {
+    setState((prev) => {
+      const progress = prev.progress[courseId] ?? emptyProgress();
+      const nextDone = { ...progress.done };
+      const nextDoneAt = { ...(progress.doneAt ?? {}) };
+      if (done) {
+        nextDone[key] = true;
+        nextDoneAt[key] = Date.now();
+      } else {
+        delete nextDone[key];
+        delete nextDoneAt[key];
+      }
+      return {
+        ...prev,
+        progress: {
+          ...prev.progress,
+          [courseId]: { ...progress, done: nextDone, doneAt: nextDoneAt },
+        },
+      };
+    });
+  }
+
+  function handleNoteChange(courseId: string, key: string, note: string) {
+    setState((prev) => {
+      const progress = prev.progress[courseId] ?? emptyProgress();
+      const notes = { ...progress.notes };
+      if (note.trim()) notes[key] = note;
+      else delete notes[key];
+      return {
+        ...prev,
+        progress: { ...prev.progress, [courseId]: { ...progress, notes } },
+      };
+    });
+  }
+
+  function handleCourseNote(courseId: string, courseNote: string) {
+    setState((prev) => {
+      const progress = prev.progress[courseId] ?? emptyProgress();
+      return {
+        ...prev,
+        progress: { ...prev.progress, [courseId]: { ...progress, courseNote } },
+      };
+    });
+  }
+
+  function handleAddBlock(courseId: string, title: string, content: string) {
+    setState((prev) => {
+      const progress = prev.progress[courseId] ?? emptyProgress();
+      const block = {
+        id:
+          typeof crypto !== 'undefined' && 'randomUUID' in crypto
+            ? crypto.randomUUID()
+            : `block-${Date.now()}`,
+        title,
+        content,
+        createdAt: Date.now(),
+      };
+      return {
+        ...prev,
+        progress: {
+          ...prev.progress,
+          [courseId]: { ...progress, blocks: [...(progress.blocks ?? []), block] },
+        },
+      };
+    });
+  }
+
+  function handleDeleteBlock(courseId: string, blockId: string) {
+    setState((prev) => {
+      const progress = prev.progress[courseId] ?? emptyProgress();
+      return {
+        ...prev,
+        progress: {
+          ...prev.progress,
+          [courseId]: {
+            ...progress,
+            blocks: (progress.blocks ?? []).filter((block) => block.id !== blockId),
+          },
+        },
+      };
+    });
+  }
+
+  function handleQuizResult(
+    courseId: string,
+    key: string,
+    result: { score: number; passed: boolean },
+  ) {
+    setState((prev) => {
+      const progress = prev.progress[courseId] ?? emptyProgress();
+      const previous = progress.quiz?.[key];
+      const passed = Boolean(previous?.passed) || result.passed;
+      const wasDone = Boolean(progress.done[key]);
+      const quiz = {
+        ...(progress.quiz ?? {}),
+        [key]: {
+          bestScore: Math.max(previous?.bestScore ?? 0, result.score),
+          lastScore: result.score,
+          attempts: (previous?.attempts ?? 0) + 1,
+          passed,
+          updatedAt: Date.now(),
+        },
+      };
+      const done = passed ? { ...progress.done, [key]: true as const } : progress.done;
+      const doneAt =
+        passed && !wasDone
+          ? { ...(progress.doneAt ?? {}), [key]: Date.now() }
+          : progress.doneAt;
+      return {
+        ...prev,
+        progress: { ...prev.progress, [courseId]: { ...progress, quiz, done, doneAt } },
+      };
+    });
+  }
+
+  function handleApplyLesson(
+    courseId: string,
+    moduleIndex: number,
+    lessonIndex: number,
+    patch: LessonPatch,
+  ) {
+    setState((prev) => ({
+      ...prev,
+      courses: prev.courses.map((course) => {
+        if (course.id !== courseId) return course;
+        return {
+          ...course,
+          modules: course.modules.map((module, mi) => {
+            if (mi !== moduleIndex) return module;
+            return {
+              ...module,
+              lessons: module.lessons.map((lesson, li) => {
+                if (li !== lessonIndex) return lesson;
+                return {
+                  ...lesson,
+                  content: patch.content,
+                  ...(patch.resources ? { resources: patch.resources } : {}),
+                  ...(patch.quiz ? { quiz: patch.quiz } : {}),
+                };
+              }),
+            };
+          }),
+        };
+      }),
+    }));
+  }
+
+  const activeCourse =
+    route.name === 'course'
+      ? state.courses.find((course) => course.id === route.id)
+      : route.name === 'lesson'
+        ? state.courses.find((course) => course.id === route.courseId)
+        : undefined;
+  const courseWorkspace =
+    (route.name === 'course' || route.name === 'lesson') && activeCourse ? activeCourse : null;
+
+  const lessonRoute = route.name === 'lesson' ? route : null;
+  const lessonCourse = lessonRoute
+    ? state.courses.find((course) => course.id === lessonRoute.courseId)
+    : undefined;
+  const lessonExists = Boolean(
+    lessonCourse &&
+      lessonRoute &&
+      lessonCourse.modules[lessonRoute.moduleIndex]?.lessons[lessonRoute.lessonIndex],
+  );
+
+  return (
+    <div className={`flex min-h-dvh flex-col ${courseWorkspace ? 'lg:pl-60' : ''}`}>
+      {courseWorkspace ? (
+        <>
+          <CourseSidebar courseTitle={courseWorkspace.title} />
+          <div className="lg:hidden">
+            <Header route={route} />
+          </div>
+        </>
+      ) : (
+        <Header route={route} />
+      )}
+
+      <main className="flex-1">
+        {route.name === 'library' &&
+          (state.courses.length === 0 ? (
+            <LandingView onOpenDemo={handleOpenDemo} hasCourses={state.courses.length > 0} />
+          ) : (
+            <DashboardView
+              courses={state.courses}
+              progress={state.progress}
+              schedule={state.schedule}
+              onDelete={handleDelete}
+              onMoveLesson={handleMoveLesson}
+              onResetLesson={handleResetLesson}
+            />
+          ))}
+
+        {route.name === 'welcome' && <LandingView onOpenDemo={handleOpenDemo} hasCourses={state.courses.length > 0} />}
+
+        {route.name === 'import' && <ImportView onImport={handleImport} />}
+
+        {route.name === 'format' && <FormatView />}
+
+        {route.name === 'course' &&
+          (activeCourse ? (
+            <CourseView
+              key={activeCourse.id}
+              course={activeCourse}
+              progress={state.progress[activeCourse.id]}
+              onCourseNoteChange={(note) => handleCourseNote(activeCourse.id, note)}
+              onAddBlock={(title, content) => handleAddBlock(activeCourse.id, title, content)}
+              onDeleteBlock={(blockId) => handleDeleteBlock(activeCourse.id, blockId)}
+            />
+          ) : (
+            <NotFoundView message="Курс не найден — возможно, он был удалён из этой библиотеки." />
+          ))}
+
+        {lessonRoute &&
+          (lessonCourse && lessonExists ? (
+            <LessonView
+              key={`${lessonCourse.id}-${lessonRoute.moduleIndex}-${lessonRoute.lessonIndex}`}
+              course={lessonCourse}
+              progress={state.progress[lessonCourse.id]}
+              moduleIndex={lessonRoute.moduleIndex}
+              lessonIndex={lessonRoute.lessonIndex}
+              onToggleDone={(key, done) => handleToggleDone(lessonCourse.id, key, done)}
+              onNoteChange={(key, note) => handleNoteChange(lessonCourse.id, key, note)}
+              onQuizComplete={(key, result) => handleQuizResult(lessonCourse.id, key, result)}
+              onApplyLesson={(patch) =>
+                handleApplyLesson(
+                  lessonCourse.id,
+                  lessonRoute.moduleIndex,
+                  lessonRoute.lessonIndex,
+                  patch,
+                )
+              }
+            />
+          ) : (
+            <NotFoundView message="Урок не найден — возможно, курс изменился или был удалён." />
+          ))}
+
+        {route.name === 'notFound' && <NotFoundView />}
+      </main>
+
+      <Footer />
+    </div>
+  );
+}

@@ -1,0 +1,200 @@
+import type { AppState, Course, CourseBlueprint, CourseProgress, CustomBlock, QuizResult } from '../types';
+
+const STORAGE_KEY = 'coursewright/state/v1';
+
+export interface StorageLike {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
+export function emptyProgress(): CourseProgress {
+  return { done: {}, notes: {}, courseNote: '', blocks: [], quiz: {}, doneAt: {} };
+}
+
+function emptyState(): AppState {
+  return { courses: [], progress: {}, schedule: {} };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function normalizeProgress(value: unknown): CourseProgress {
+  const progress = emptyProgress();
+  if (!isRecord(value)) return progress;
+
+  if (isRecord(value.done)) {
+    for (const [key, done] of Object.entries(value.done)) {
+      if (done === true) progress.done[key] = true;
+    }
+  }
+  if (isRecord(value.notes)) {
+    for (const [key, note] of Object.entries(value.notes)) {
+      if (typeof note === 'string' && note.trim()) progress.notes[key] = note;
+    }
+  }
+  if (typeof value.courseNote === 'string') progress.courseNote = value.courseNote;
+  if (Array.isArray(value.blocks)) {
+    progress.blocks = value.blocks.filter(
+      (block): block is CustomBlock =>
+        isRecord(block) &&
+        typeof block.id === 'string' &&
+        typeof block.title === 'string' &&
+        typeof block.content === 'string',
+    ).map((block) => ({
+      id: block.id,
+      title: block.title,
+      content: block.content,
+      createdAt: typeof block.createdAt === 'number' ? block.createdAt : Date.now(),
+    }));
+  }
+  if (isRecord(value.doneAt)) {
+    progress.doneAt = {};
+    for (const [key, timestamp] of Object.entries(value.doneAt)) {
+      if (typeof timestamp === 'number') progress.doneAt[key] = timestamp;
+    }
+  }
+  if (isRecord(value.quiz)) {
+    progress.quiz = {};
+    for (const [key, raw] of Object.entries(value.quiz)) {
+      if (
+        isRecord(raw) &&
+        typeof raw.bestScore === 'number' &&
+        typeof raw.lastScore === 'number' &&
+        typeof raw.attempts === 'number' &&
+        typeof raw.passed === 'boolean'
+      ) {
+        const result: QuizResult = {
+          bestScore: raw.bestScore,
+          lastScore: raw.lastScore,
+          attempts: raw.attempts,
+          passed: raw.passed,
+          updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : Date.now(),
+        };
+        progress.quiz[key] = result;
+      }
+    }
+  }
+  if (typeof value.lastOpenedAt === 'number') progress.lastOpenedAt = value.lastOpenedAt;
+  return progress;
+}
+
+function normalizeCourse(value: unknown): Course | null {
+  if (!isRecord(value)) return null;
+  if (typeof value.id !== 'string' || !value.id) return null;
+  if (typeof value.title !== 'string' || !value.title.trim()) return null;
+  if (!Array.isArray(value.modules)) return null;
+
+  const modules = value.modules.filter(
+    (module): module is Course['modules'][number] =>
+      isRecord(module) &&
+      typeof module.title === 'string' &&
+      Array.isArray(module.lessons) &&
+      module.lessons.every(
+        (lesson) =>
+          isRecord(lesson) &&
+          typeof lesson.title === 'string' &&
+          typeof lesson.type === 'string' &&
+          typeof lesson.estimated_minutes === 'number',
+      ),
+  );
+
+  if (modules.length === 0) return null;
+
+  return {
+    schema: 'course-blueprint/v1',
+    id: value.id,
+    title: value.title,
+    goal: typeof value.goal === 'string' ? value.goal : undefined,
+    audience: typeof value.audience === 'string' ? value.audience : undefined,
+    duration: typeof value.duration === 'string' ? value.duration : undefined,
+    modules: modules.map((module) => ({
+      title: module.title,
+      description: typeof module.description === 'string' ? module.description : undefined,
+      lessons: module.lessons.map((lesson) => ({
+        title: lesson.title,
+        type: lesson.type,
+        estimated_minutes: lesson.estimated_minutes,
+        content: typeof lesson.content === 'string' ? lesson.content : '',
+        resources: Array.isArray(lesson.resources)
+          ? lesson.resources.filter(
+              (resource): resource is { title: string; url: string } =>
+                isRecord(resource) &&
+                typeof resource.title === 'string' &&
+                typeof resource.url === 'string',
+            )
+          : [],
+      })),
+    })),
+    createdAt: typeof value.createdAt === 'number' ? value.createdAt : Date.now(),
+    source: value.source === 'demo' ? 'demo' : 'import',
+  };
+}
+
+export function loadState(storage?: StorageLike): AppState {
+  const target = storage ?? (typeof window === 'undefined' ? undefined : window.localStorage);
+  if (!target) return emptyState();
+
+  try {
+    const raw = target.getItem(STORAGE_KEY);
+    if (!raw) return emptyState();
+    const parsed: unknown = JSON.parse(raw);
+    if (!isRecord(parsed)) return emptyState();
+
+    const courses = Array.isArray(parsed.courses)
+      ? parsed.courses.map(normalizeCourse).filter((course): course is Course => course !== null)
+      : [];
+
+    const progress: Record<string, CourseProgress> = {};
+    if (isRecord(parsed.progress)) {
+      for (const [courseId, value] of Object.entries(parsed.progress)) {
+        progress[courseId] = normalizeProgress(value);
+      }
+    }
+
+    const schedule: Record<string, string> = {};
+    if (isRecord(parsed.schedule)) {
+      for (const [key, value] of Object.entries(parsed.schedule)) {
+        if (typeof value === 'string') schedule[key] = value;
+      }
+    }
+
+    return { courses, progress, schedule };
+  } catch {
+    return emptyState();
+  }
+}
+
+export function saveState(state: AppState, storage?: StorageLike): void {
+  const target = storage ?? (typeof window === 'undefined' ? undefined : window.localStorage);
+  if (!target) return;
+  try {
+    target.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Хранилище может быть переполнено или недоступно — приложение продолжает работать в памяти.
+  }
+}
+
+export function createCourse(blueprint: CourseBlueprint, source: Course['source']): Course {
+  return {
+    ...structuredClone(blueprint),
+    id:
+      typeof crypto !== 'undefined' && 'randomUUID' in crypto
+        ? crypto.randomUUID()
+        : `course-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    createdAt: Date.now(),
+    source,
+  };
+}
+
+export function touchCourse(state: AppState, courseId: string): AppState {
+  const progress = state.progress[courseId] ?? emptyProgress();
+  return {
+    ...state,
+    progress: {
+      ...state.progress,
+      [courseId]: { ...progress, lastOpenedAt: Date.now() },
+    },
+  };
+}

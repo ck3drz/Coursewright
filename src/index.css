@@ -1,0 +1,197 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f7f3ea;
+  --color-surface: #fffdf8;
+  --color-ink: #1e1f17;
+  --color-muted: #6b6d5d;
+  --color-line: #e2dbc9;
+  --color-accent: #2f5b3d;
+  --color-accent-strong: #24472f;
+  --color-accent-soft: #e8efe3;
+  --color-clay: #b45f3d;
+  --color-gold: #c8a24a;
+
+  --font-display: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  --font-sans: "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--color-paper);
+    background-image:
+      radial-gradient(1100px 520px at 88% -12%, rgba(200, 162, 74, 0.12), transparent 62%),
+      radial-gradient(900px 520px at -8% 4%, rgba(47, 91, 61, 0.07), transparent 60%);
+    background-attachment: fixed;
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: #d9e5d2;
+    color: var(--color-ink);
+  }
+
+  button:not(:disabled),
+  [role='button'] {
+    cursor: pointer;
+  }
+}
+
+/* Markdown, который приходит из JSON курса */
+.course-prose {
+  color: var(--color-ink);
+  font-size: 0.95rem;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.course-prose > :first-child {
+  margin-top: 0;
+}
+
+.course-prose p {
+  margin: 0.7rem 0;
+}
+
+.course-prose h1,
+.course-prose h2,
+.course-prose h3,
+.course-prose h4 {
+  font-family: var(--font-display);
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  margin: 1.5rem 0 0.5rem;
+}
+
+.course-prose h1 {
+  font-size: 1.6rem;
+}
+
+.course-prose h2 {
+  font-size: 1.35rem;
+}
+
+.course-prose h3 {
+  font-size: 1.15rem;
+}
+
+.course-prose ul,
+.course-prose ol {
+  margin: 0.7rem 0;
+  padding-left: 1.3rem;
+}
+
+.course-prose ul {
+  list-style: disc;
+}
+
+.course-prose ol {
+  list-style: decimal;
+}
+
+.course-prose li {
+  margin: 0.3rem 0;
+}
+
+.course-prose li::marker {
+  color: var(--color-muted);
+}
+
+.course-prose a {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.course-prose a:hover {
+  color: var(--color-accent-strong);
+}
+
+.course-prose strong {
+  font-weight: 600;
+}
+
+.course-prose code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+}
+
+.course-prose :not(pre) > code {
+  background: #ece6d6;
+  border: 1px solid #e0d8c5;
+  border-radius: 0.35rem;
+  padding: 0.1em 0.35em;
+}
+
+.course-prose pre {
+  background: #23251c;
+  border-radius: 0.85rem;
+  color: #f0ecdd;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  margin: 1rem 0;
+  overflow-x: auto;
+  padding: 1rem 1.1rem;
+}
+
+.course-prose pre code {
+  background: none;
+  border: 0;
+  color: inherit;
+  padding: 0;
+}
+
+.course-prose blockquote {
+  border-left: 3px solid var(--color-accent);
+  color: var(--color-muted);
+  margin: 1rem 0;
+  padding: 0.15rem 0 0.15rem 1rem;
+}
+
+.course-prose hr {
+  border-color: var(--color-line);
+  margin: 1.6rem 0;
+}
+
+.course-prose table {
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  margin: 1rem 0;
+  width: 100%;
+}
+
+.course-prose th,
+.course-prose td {
+  border: 1px solid var(--color-line);
+  padding: 0.4rem 0.6rem;
+  text-align: left;
+}
+
+.course-prose th {
+  background: var(--color-paper);
+}
+
+details[open] > summary .details-chevron {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

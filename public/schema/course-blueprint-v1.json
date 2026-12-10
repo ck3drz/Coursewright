@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coursewright.app/schema/course-blueprint-v1.json",
+  "title": "Course Blueprint v1",
+  "description": "Учебный план из нейросети: модули, уроки, материалы и оценки времени.",
+  "type": "object",
+  "required": ["schema", "title", "modules"],
+  "properties": {
+    "schema": {
+      "const": "course-blueprint/v1",
+      "description": "Версия формата. Меняется только при ломающих изменениях."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160
+    },
+    "goal": {
+      "type": "string",
+      "maxLength": 500,
+      "description": "Результат обучения."
+    },
+    "audience": {
+      "type": "string",
+      "maxLength": 300,
+      "description": "Для кого этот курс."
+    },
+    "duration": {
+      "type": "string",
+      "maxLength": 120,
+      "description": "Срок и нагрузка в свободной форме."
+    },
+    "modules": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "required": ["title", "lessons"],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "lessons": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "required": ["title", "type", "estimated_minutes"],
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "type": {
+                  "enum": ["reading", "video", "exercise", "quiz", "project", "resource"]
+                },
+                "estimated_minutes": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 600
+                },
+                "content": {
+                  "type": "string",
+                  "maxLength": 50000,
+                  "description": "Markdown с объяснением, примерами и критериями готовности."
+                },
+                "resources": {
+                  "type": "array",
+                  "maxItems": 20,
+                  "items": {
+                    "type": "object",
+                    "required": ["title", "url"],
+                    "properties": {
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "url": {
+                        "type": "string",
+                        "format": "uri",
+                        "pattern": "^https?://"
+                      }
+                    }
+                  }
+                },
+                "quiz": {
+                  "type": "object",
+                  "description": "Тест к уроку. Необязательное поле.",
+                  "required": ["questions"],
+                  "properties": {
+                    "pass_score": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100,
+                      "default": 80,
+                      "description": "Проходной балл в процентах."
+                    },
+                    "questions": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 20,
+                      "items": {
+                        "type": "object",
+                        "required": ["prompt", "options", "correct"],
+                        "properties": {
+                          "prompt": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 500
+                          },
+                          "options": {
+                            "type": "array",
+                            "minItems": 2,
+                            "maxItems": 6,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            }
+                          },
+                          "correct": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Индекс правильного варианта, начиная с 0."
+                          },
+                          "explanation": {
+                            "type": "string",
+                            "maxLength": 1000
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

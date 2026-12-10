@@ -1,0 +1,99 @@
+export const SCHEMA_ID = 'course-blueprint/v1' as const;
+
+export type LessonType =
+  | 'reading'
+  | 'video'
+  | 'exercise'
+  | 'quiz'
+  | 'project'
+  | 'resource';
+
+export interface LessonResource {
+  title: string;
+  url: string;
+}
+
+export interface Lesson {
+  title: string;
+  type: LessonType;
+  estimated_minutes: number;
+  content: string;
+  resources: LessonResource[];
+  quiz?: Quiz;
+}
+
+export interface QuizQuestion {
+  prompt: string;
+  options: string[];
+  correct: number;
+  explanation?: string;
+}
+
+export interface Quiz {
+  pass_score: number;
+  questions: QuizQuestion[];
+}
+
+export interface CourseModule {
+  title: string;
+  description?: string;
+  lessons: Lesson[];
+}
+
+export interface CourseBlueprint {
+  schema: typeof SCHEMA_ID;
+  title: string;
+  goal?: string;
+  audience?: string;
+  duration?: string;
+  modules: CourseModule[];
+}
+
+export interface Course extends CourseBlueprint {
+  id: string;
+  createdAt: number;
+  source: 'import' | 'demo';
+}
+
+export interface QuizResult {
+  bestScore: number;
+  lastScore: number;
+  attempts: number;
+  passed: boolean;
+  updatedAt: number;
+}
+
+export interface CourseProgress {
+  done: Record<string, true>;
+  notes: Record<string, string>;
+  courseNote?: string;
+  blocks?: CustomBlock[];
+  quiz?: Record<string, QuizResult>;
+  doneAt?: Record<string, number>;
+  lastOpenedAt?: number;
+}
+
+export interface CustomBlock {
+  id: string;
+  title: string;
+  content: string;
+  createdAt: number;
+}
+
+export type Schedule = Record<string, string>;
+
+export interface AppState {
+  courses: Course[];
+  progress: Record<string, CourseProgress>;
+  schedule: Schedule;
+}
+
+export type Route =
+  | { name: 'library' }
+  | { name: 'welcome' }
+  | { name: 'import' }
+  | { name: 'format' }
+  | { name: 'demo' }
+  | { name: 'course'; id: string }
+  | { name: 'lesson'; courseId: string; moduleIndex: number; lessonIndex: number }
+  | { name: 'notFound' };

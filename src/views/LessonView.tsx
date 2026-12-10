@@ -1,0 +1,267 @@
+import type { Course, CourseProgress } from '../types';
+import { courseStats, flattenCourse, formatMinutes, lessonKey } from '../lib/plan';
+import { TYPE_LABEL, TYPE_STYLE } from '../lib/lessonTypes';
+import { courseHref, lessonHref } from '../lib/routes';
+import { Markdown } from '../components/Markdown';
+import { LessonMaterial } from '../components/LessonMaterial';
+import { Quiz } from '../components/Quiz';
+import { ProgressRing } from '../components/Progress';
+import type { LessonPatch } from '../lib/lessonMaterial';
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  CheckIcon,
+  ClockIcon,
+  LessonTypeIcon,
+  LinkIcon,
+} from '../components/Icons';
+
+interface LessonViewProps {
+  course: Course;
+  progress?: CourseProgress;
+  moduleIndex: number;
+  lessonIndex: number;
+  onToggleDone: (key: string, done: boolean) => void;
+  onNoteChange: (key: string, note: string) => void;
+  onQuizComplete: (key: string, result: { score: number; passed: boolean }) => void;
+  onApplyLesson: (patch: LessonPatch) => void;
+}
+
+export function LessonView({
+  course,
+  progress,
+  moduleIndex,
+  lessonIndex,
+  onToggleDone,
+  onNoteChange,
+  onQuizComplete,
+  onApplyLesson,
+}: LessonViewProps) {
+  const module = course.modules[moduleIndex];
+  const lesson = module?.lessons[lessonIndex];
+  if (!module || !lesson) return null;
+
+  const key = lessonKey(moduleIndex, lessonIndex);
+  const done = Boolean(progress?.done[key]);
+  const note = progress?.notes[key] ?? '';
+  const stats = courseStats(course, progress);
+  const lessons = flattenCourse(course);
+  const position = lessons.findIndex((item) => item.key === key);
+  const previous = position > 0 ? lessons[position - 1] : null;
+  const next = position >= 0 && position < lessons.length - 1 ? lessons[position + 1] : null;
+  const backHref = courseHref(course.id);
+
+  return (
+    <div className="mx-auto max-w-6xl px-5 py-8 sm:px-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <a
+          href={backHref}
+          className="inline-flex items-center gap-1.5 text-xs text-muted transition hover:text-ink"
+        >
+          <ArrowLeftIcon className="h-3.5 w-3.5" />
+          К курсу
+        </a>
+        <span className="text-xs tabular-nums text-muted">
+          Урок {position + 1} из {lessons.length}
+        </span>
+      </div>
+
+      <header className="mt-7 max-w-3xl">
+        <p className="text-[10px] uppercase tracking-[0.18em] text-muted">
+          Модуль {moduleIndex + 1} · {module.title}
+        </p>
+        <h1 className="mt-2 break-words font-display text-[2.1rem] leading-[1.08] tracking-tight sm:text-4xl">
+          {lesson.title}
+        </h1>
+
+        <div className="mt-4 flex flex-wrap items-center gap-2.5">
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ${TYPE_STYLE[lesson.type]}`}
+          >
+            <LessonTypeIcon type={lesson.type} className="h-3.5 w-3.5" />
+            {TYPE_LABEL[lesson.type]}
+          </span>
+          <span className="inline-flex items-center gap-1 text-xs text-muted">
+            <ClockIcon className="h-3.5 w-3.5" />
+            {formatMinutes(lesson.estimated_minutes)}
+          </span>
+          <button
+            type="button"
+            onClick={() => onToggleDone(key, !done)}
+            aria-pressed={done}
+            className={[
+              'ml-1 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition',
+              done
+                ? 'border border-accent/30 bg-accent-soft text-accent hover:bg-accent-soft/70'
+                : 'bg-accent text-white hover:bg-accent-strong',
+            ].join(' ')}
+          >
+            <CheckIcon className="h-3.5 w-3.5" />
+            {done ? 'Выполнено' : 'Отметить выполненным'}
+          </button>
+        </div>
+      </header>
+
+      <div className="mt-8 grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_17rem]">
+        <div className="min-w-0">
+          {lesson.content.trim() && (
+            <article className="rounded-2xl border border-line bg-surface p-5 sm:p-7">
+              <Markdown source={lesson.content} />
+
+              {lesson.resources.length > 0 && (
+                <div className="mt-6 border-t border-line pt-5">
+                  <p className="text-[11px] uppercase tracking-[0.16em] text-muted">
+                    Материалы для углубления
+                  </p>
+                  <ul className="mt-2 flex flex-wrap gap-2">
+                    {lesson.resources.map((resource) => (
+                      <li key={`${resource.url}-${resource.title}`}>
+                        <a
+                          href={resource.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-full border border-line bg-paper/70 px-3 py-1.5 text-xs text-ink transition hover:border-accent/50 hover:bg-accent-soft/60"
+                        >
+                          <LinkIcon className="h-3.5 w-3.5 text-muted" />
+                          {resource.title}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </article>
+          )}
+
+          <LessonMaterial
+            course={course}
+            moduleIndex={moduleIndex}
+            lessonIndex={lessonIndex}
+            hasContent={Boolean(lesson.content.trim())}
+            onApply={onApplyLesson}
+          />
+
+          {lesson.quiz && (
+            <Quiz
+              quiz={lesson.quiz}
+              result={progress?.quiz?.[key]}
+              onComplete={(result) => onQuizComplete(key, result)}
+            />
+          )}
+
+          {lesson.type === 'quiz' && !lesson.quiz && (
+            <div className="mt-4 rounded-2xl border border-dashed border-line bg-surface/60 p-4 text-sm leading-relaxed text-muted">
+              В этом уроке-тесте пока нет вопросов. Добавьте поле <code className="rounded bg-paper px-1 py-0.5 font-mono text-[12px]">quiz</code> в JSON курса.
+            </div>
+          )}
+
+          <section className="mt-4 rounded-2xl border border-line bg-surface p-5">
+            <label
+              htmlFor="lesson-note"
+              className="text-[11px] uppercase tracking-[0.16em] text-muted"
+            >
+              Заметка к уроку
+            </label>
+            <textarea
+              id="lesson-note"
+              value={note}
+              onChange={(event) => onNoteChange(key, event.target.value)}
+              rows={4}
+              placeholder="Конспект, вопросы, что застряло…"
+              className="mt-2 w-full resize-y rounded-xl border border-line bg-paper/60 px-3 py-2.5 text-sm leading-relaxed text-ink placeholder:text-muted/70 focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15"
+            />
+            <p className="mt-1 text-[11px] text-muted">Сохраняется автоматически в этом браузере.</p>
+          </section>
+
+          <nav className="mt-6 grid gap-3 sm:grid-cols-2" aria-label="Навигация по урокам">
+            {previous ? (
+              <a
+                href={lessonHref(course.id, previous.moduleIndex, previous.lessonIndex)}
+                className="group rounded-2xl border border-line bg-surface p-4 transition hover:border-accent/40 hover:bg-accent-soft/30"
+              >
+                <span className="text-[10px] uppercase tracking-[0.16em] text-muted">
+                  ← Предыдущий
+                </span>
+                <span className="mt-1 block text-sm font-medium leading-snug">
+                  {previous.lesson.title}
+                </span>
+                <span className="mt-0.5 block text-[11px] text-muted">{previous.moduleTitle}</span>
+              </a>
+            ) : (
+              <span className="hidden sm:block" />
+            )}
+
+            {next ? (
+              <a
+                href={lessonHref(course.id, next.moduleIndex, next.lessonIndex)}
+                className="group rounded-2xl border border-line bg-surface p-4 text-right transition hover:border-accent/40 hover:bg-accent-soft/30 sm:col-start-2"
+              >
+                <span className="text-[10px] uppercase tracking-[0.16em] text-muted">
+                  Следующий →
+                </span>
+                <span className="mt-1 block text-sm font-medium leading-snug">
+                  {next.lesson.title}
+                </span>
+                <span className="mt-0.5 block text-[11px] text-muted">{next.moduleTitle}</span>
+              </a>
+            ) : (
+              <a
+                href={backHref}
+                className="rounded-2xl border border-accent/25 bg-accent-soft/40 p-4 text-right transition hover:bg-accent-soft/60 sm:col-start-2"
+              >
+                <span className="text-[10px] uppercase tracking-[0.16em] text-accent">
+                  Это последний урок
+                </span>
+                <span className="mt-1 inline-flex items-center gap-1.5 text-sm font-medium text-accent">
+                  К содержанию курса
+                  <ArrowRightIcon className="h-4 w-4" />
+                </span>
+              </a>
+            )}
+          </nav>
+        </div>
+
+        <aside className="space-y-4 xl:sticky xl:top-6">
+          <div className="rounded-2xl border border-line bg-surface p-5">
+            <div className="flex items-center gap-4">
+              <ProgressRing percent={stats.percent} size={80} stroke={6} />
+              <div className="text-xs leading-relaxed text-muted">
+                <p className="font-medium text-ink">
+                  {stats.done} из {stats.total}
+                </p>
+                <p>уроков пройдено</p>
+                <p className="mt-1">{formatMinutes(stats.minutesLeft)} осталось</p>
+              </div>
+            </div>
+            <a
+              href={backHref}
+              className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:underline"
+            >
+              К содержанию курса
+              <ArrowRightIcon className="h-3.5 w-3.5" />
+            </a>
+          </div>
+
+          <div className="rounded-2xl border border-line bg-surface p-5">
+            <p className="text-[10px] uppercase tracking-[0.16em] text-muted">Дальше в курсе</p>
+            {next ? (
+              <a
+                href={lessonHref(course.id, next.moduleIndex, next.lessonIndex)}
+                className="mt-2 block text-sm font-medium leading-snug transition hover:text-accent"
+              >
+                {next.lesson.title}
+                <span className="mt-1 block text-[11px] font-normal text-muted">
+                  {next.moduleTitle}
+                </span>
+              </a>
+            ) : (
+              <p className="mt-2 text-xs leading-relaxed text-muted">
+                Это последний урок курса. Можно вернуться к содержанию и повторить материал.
+              </p>
+            )}
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
