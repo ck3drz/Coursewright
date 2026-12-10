@@ -12,10 +12,10 @@ export function Footer() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted">
-          <a
-            href="#/welcome"
-            className="underline decoration-line underline-offset-4 hover:text-ink"
-          >
+          <a href="#/welcome" className="underline decoration-line underline-offset-4 hover:text-ink">
+            Как это работает
+          </a>
+          <a href="#/about" className="underline decoration-line underline-offset-4 hover:text-ink">
             О проекте
           </a>
           <span>Формат Course Blueprint v1</span>

@@ -7,6 +7,7 @@ import { createDemoCourse, DEMO_COURSE_ID } from './data/demo';
 import { Header } from './components/Header';
 import { CourseSidebar } from './components/CourseSidebar';
 import { Footer } from './components/Footer';
+import { AboutView } from './views/AboutView';
 import { LandingView } from './views/LandingView';
 import { DashboardView } from './views/DashboardView';
 import { ImportView } from './views/ImportView';
@@ -20,6 +21,7 @@ function parseHash(hash: string): Route {
   if (path === '/import') return { name: 'import' };
   if (path === '/format') return { name: 'format' };
   if (path === '/welcome') return { name: 'welcome' };
+  if (path === '/about') return { name: 'about' };
   if (path === '/demo') return { name: 'demo' };
   const match = /^\/course\/([\w-]+)$/.exec(path);
   if (match) return { name: 'course', id: match[1] };
@@ -343,7 +345,11 @@ export default function App() {
             />
           ))}
 
-        {route.name === 'welcome' && <LandingView onOpenDemo={handleOpenDemo} hasCourses={state.courses.length > 0} />}
+        {route.name === 'welcome' && (
+          <LandingView onOpenDemo={handleOpenDemo} hasCourses={state.courses.length > 0} />
+        )}
+
+        {route.name === 'about' && <AboutView />}
 
         {route.name === 'import' && <ImportView onImport={handleImport} />}
 

@@ -91,6 +91,7 @@ export interface AppState {
 export type Route =
   | { name: 'library' }
   | { name: 'welcome' }
+  | { name: 'about' }
   | { name: 'import' }
   | { name: 'format' }
   | { name: 'demo' }

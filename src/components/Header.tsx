@@ -35,6 +35,12 @@ export function Header({ route }: { route: Route }) {
             Формат
           </a>
           <a
+            href="#/about"
+            className={`hidden md:inline-flex ${navClass(route.name === 'about')}`}
+          >
+            О проекте
+          </a>
+          <a
             href="#/import"
             className="rounded-full bg-accent px-3 py-1.5 text-sm font-medium text-white transition hover:bg-accent-strong sm:px-3.5"
           >
