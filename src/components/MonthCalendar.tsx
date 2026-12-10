@@ -47,6 +47,15 @@ export function MonthCalendar({
     plan.days.find((day) => day.inMonth) ??
     plan.days[0];
 
+  const firstWeekday = (plan.monthStart.getDay() + 6) % 7;
+  const daysInMonth = new Date(
+    plan.monthStart.getFullYear(),
+    plan.monthStart.getMonth() + 1,
+    0,
+  ).getDate();
+  const weekCount = Math.ceil((firstWeekday + daysInMonth) / 7);
+  const visibleDays = plan.days.slice(0, weekCount * 7);
+
   const doneToday = selected.lessons.filter((item) => item.done).length;
   const dayPercent =
     selected.lessons.length === 0
@@ -96,11 +105,20 @@ export function MonthCalendar({
           <p className="text-[10px] uppercase tracking-[0.18em] text-muted">Расписание</p>
           <h2 className="mt-1 font-display text-2xl tracking-tight">Календарь учёбы</h2>
           <p className="mt-1 text-xs text-muted">
-            {plan.isPastMonth
-              ? 'История завершённых уроков'
-              : plan.isCurrentMonth
-                ? `Ориентир ${DAILY_MINUTES} минут в день · перетащите урок, чтобы изменить день`
-                : 'Предварительный план · перетащите урок, чтобы изменить день'}
+            {plan.isPastMonth ? (
+              'История завершённых уроков'
+            ) : (
+              <>
+                <span className="sm:hidden">
+                  Ориентир {DAILY_MINUTES} минут в день · выберите день, чтобы увидеть уроки
+                </span>
+                <span className="hidden sm:inline">
+                  {plan.isCurrentMonth
+                    ? `Ориентир ${DAILY_MINUTES} минут в день · перетащите урок, чтобы изменить день`
+                    : 'Предварительный план · перетащите урок, чтобы изменить день'}
+                </span>
+              </>
+            )}
           </p>
         </div>
         {!plan.isPastMonth && plan.overflowLessons > 0 && (
@@ -111,8 +129,8 @@ export function MonthCalendar({
         )}
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <div className="rounded-2xl border border-line bg-surface p-3 sm:p-4">
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="min-w-0 rounded-2xl border border-line bg-surface p-3 sm:p-4">
           <div className="flex items-center justify-between gap-3">
           <p className="font-display text-lg leading-none">
             {MONTHS_NOMINATIVE[monthDate.getMonth()]} {monthDate.getFullYear()}
@@ -145,7 +163,7 @@ export function MonthCalendar({
         </div>
 
         <div className="mt-1.5 grid grid-cols-7 gap-1 sm:gap-1.5">
-          {plan.days.map((day) => {
+          {visibleDays.map((day) => {
             if (!day.inMonth) {
               return (
                 <span
@@ -237,7 +255,7 @@ export function MonthCalendar({
         </div>
       </div>
 
-      <div className="flex flex-col rounded-2xl border border-line bg-surface p-4 sm:p-5">
+      <div className="flex min-w-0 flex-col rounded-2xl border border-line bg-surface p-4 sm:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h3 className="font-display text-xl leading-tight">
             {capitalize(
