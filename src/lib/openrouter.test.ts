@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { OpenRouterError, openRouterChat } from './openrouter';
+import { openRouterChat } from './openrouter';
 
 function jsonResponse(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
@@ -69,7 +69,7 @@ describe('openRouterChat', () => {
     });
   });
 
-  it('считает пустой ответ ошибкой', async () => {
+  it('считает пустой ответ ошибкой и помечает её как повторяемую', async () => {
     const fetchImpl = vi.fn(async () => jsonResponse({ choices: [{ message: { content: '' } }] }));
 
     await expect(
@@ -78,6 +78,81 @@ describe('openRouterChat', () => {
         { model: 'test/model', messages: [{ role: 'user', content: 'привет' }] },
         fetchImpl as unknown as typeof fetch,
       ),
-    ).rejects.toBeInstanceOf(OpenRouterError);
+    ).rejects.toMatchObject({
+      name: 'OpenRouterError',
+      status: 200,
+      retryable: true,
+      message: expect.stringContaining('пустой ответ'),
+    });
+  });
+
+  it('понимает content частями и объясняет обрезанный ответ', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse({
+        choices: [
+          {
+            finish_reason: 'length',
+            message: { content: [{ type: 'text', text: '' }] },
+          },
+        ],
+      }),
+    );
+
+    await expect(
+      openRouterChat(
+        'key',
+        { model: 'test/model', messages: [{ role: 'user', content: 'привет' }] },
+        fetchImpl as unknown as typeof fetch,
+      ),
+    ).rejects.toMatchObject({
+      status: 200,
+      message: expect.stringContaining('лимиту токенов'),
+    });
+  });
+
+  it('видит ошибку провайдера внутри ответа со статусом 200', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse({
+        model: 'test/model',
+        error: {
+          message: 'Provider returned error',
+          code: 'provider_error',
+          metadata: { provider_name: 'Google' },
+        },
+      }),
+    );
+
+    await expect(
+      openRouterChat(
+        'key',
+        { model: 'test/model', messages: [{ role: 'user', content: 'привет' }] },
+        fetchImpl as unknown as typeof fetch,
+      ),
+    ).rejects.toMatchObject({
+      status: 200,
+      provider: 'Google',
+      code: 'provider_error',
+      retryable: true,
+      message: 'Provider returned error',
+    });
+  });
+
+  it('распознаёт ответ, где есть только рассуждения модели', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse({
+        choices: [{ message: { content: '', reasoning: 'думаю над курсом…' } }],
+      }),
+    );
+
+    await expect(
+      openRouterChat(
+        'key',
+        { model: 'test/model', messages: [{ role: 'user', content: 'привет' }] },
+        fetchImpl as unknown as typeof fetch,
+      ),
+    ).rejects.toMatchObject({
+      status: 200,
+      message: expect.stringContaining('только рассуждения'),
+    });
   });
 });

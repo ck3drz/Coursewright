@@ -44,4 +44,19 @@ describe('aiSettings', () => {
 
     expect(loadAiSettings(storage)).toEqual(defaultAiSettings());
   });
+
+  it('заменяет удалённую из OpenRouter модель на актуальную', () => {
+    const storage = memoryStorage();
+    storage.value = JSON.stringify({
+      apiKey: 'secret',
+      model: 'google/gemini-2.0-flash-exp:free',
+      remember: true,
+    });
+
+    expect(loadAiSettings(storage)).toEqual({
+      apiKey: 'secret',
+      model: defaultAiSettings().model,
+      remember: true,
+    });
+  });
 });

@@ -101,10 +101,15 @@ async function chatWithRetry(
       return await chat(request);
     } catch (error) {
       const retryable =
-        error instanceof OpenRouterError && (error.status === 429 || error.status >= 500);
+        error instanceof OpenRouterError &&
+        (error.status === 429 || error.status >= 500 || error.retryable);
       if (retried || !retryable) throw error;
 
-      const delayMs = Math.min(Math.max((error.retryAfter ?? 4) * 1000, 0), 15_000);
+      const fallbackDelay = error.status === 200 ? 800 : 4000;
+      const delayMs = Math.min(
+        Math.max((error.retryAfter ?? fallbackDelay / 1000) * 1000, 0),
+        15_000,
+      );
       options.onRetry?.({ delayMs, error });
       await sleep(delayMs, options.signal);
       retried = true;

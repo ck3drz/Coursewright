@@ -1,11 +1,11 @@
 export const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 
-export const DEFAULT_OPENROUTER_MODEL = 'google/gemini-2.0-flash-exp:free';
+export const DEFAULT_OPENROUTER_MODEL = 'google/gemma-4-31b-it:free';
 
 export const FREE_MODEL_SUGGESTIONS = [
   DEFAULT_OPENROUTER_MODEL,
-  'google/gemma-3-27b-it:free',
-  'meta-llama/llama-3.3-70b-instruct:free',
+  'google/gemma-4-26b-a4b-it:free',
+  'meta/muse-ember-1.1:free',
 ];
 
 export interface ChatMessage {
@@ -33,12 +33,17 @@ export class OpenRouterError extends Error {
   readonly retryAfter: number | null;
   readonly provider: string | null;
   readonly code: string | null;
+  readonly retryable: boolean;
 
   constructor(
     status: number,
     message: string,
     retryAfter: number | null = null,
-    details: { provider?: string | null; code?: string | null } = {},
+    details: {
+      provider?: string | null;
+      code?: string | null;
+      retryable?: boolean;
+    } = {},
   ) {
     super(message);
     this.name = 'OpenRouterError';
@@ -46,6 +51,7 @@ export class OpenRouterError extends Error {
     this.retryAfter = retryAfter;
     this.provider = details.provider ?? null;
     this.code = details.code ?? null;
+    this.retryable = details.retryable ?? false;
   }
 }
 
@@ -101,15 +107,109 @@ async function responseError(response: Response): Promise<OpenRouterError> {
   });
 }
 
-function contentFromResponse(value: unknown): string {
-  if (typeof value !== 'object' || value === null || !('choices' in value)) return '';
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function contentFromMessage(message: Record<string, unknown> | null): string {
+  if (!message) return '';
+  const content = message.content;
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) {
+    return content
+      .map((part) => {
+        if (typeof part === 'string') return part;
+        return isRecord(part) && typeof part.text === 'string' ? part.text : '';
+      })
+      .join('');
+  }
+  return '';
+}
+
+interface ParsedCompletion {
+  content: string;
+  model?: string;
+  finishReason?: string;
+  hasReasoning: boolean;
+  error?: { message: string; code?: string; provider?: string };
+}
+
+function parseCompletion(value: unknown): ParsedCompletion {
+  if (!isRecord(value)) return { content: '', hasReasoning: false };
+
+  const model = typeof value.model === 'string' ? value.model : undefined;
+
+  const rootError = value.error;
+  if (isRecord(rootError) && typeof rootError.message === 'string') {
+    const metadata = isRecord(rootError.metadata) ? rootError.metadata : null;
+    return {
+      content: '',
+      model,
+      hasReasoning: false,
+      error: {
+        message: rootError.message,
+        ...(typeof rootError.code === 'string' || typeof rootError.code === 'number'
+          ? { code: String(rootError.code) }
+          : {}),
+        ...(metadata && typeof metadata.provider_name === 'string'
+          ? { provider: metadata.provider_name }
+          : {}),
+      },
+    };
+  }
+
   const choices = value.choices;
-  if (!Array.isArray(choices) || choices.length === 0) return '';
+  if (!Array.isArray(choices) || choices.length === 0) {
+    return { content: '', model, hasReasoning: false };
+  }
+
   const first = choices[0];
-  if (typeof first !== 'object' || first === null || !('message' in first)) return '';
-  const message = first.message;
-  if (typeof message !== 'object' || message === null || !('content' in message)) return '';
-  return typeof message.content === 'string' ? message.content : '';
+  if (!isRecord(first)) return { content: '', model, hasReasoning: false };
+
+  const finishReason = typeof first.finish_reason === 'string' ? first.finish_reason : undefined;
+  const choiceError = first.error;
+  if (isRecord(choiceError)) {
+    const metadata = isRecord(choiceError.metadata) ? choiceError.metadata : null;
+    return {
+      content: '',
+      model,
+      finishReason,
+      hasReasoning: false,
+      error: {
+        message:
+          typeof choiceError.message === 'string'
+            ? choiceError.message
+            : 'Провайдер вернул ошибку внутри ответа.',
+        ...(typeof choiceError.code === 'string' || typeof choiceError.code === 'number'
+          ? { code: String(choiceError.code) }
+          : {}),
+        ...(metadata && typeof metadata.provider_name === 'string'
+          ? { provider: metadata.provider_name }
+          : {}),
+      },
+    };
+  }
+
+  const message = isRecord(first.message) ? first.message : null;
+  const content = contentFromMessage(message) || (typeof first.text === 'string' ? first.text : '');
+  const hasReasoning = Boolean(
+    message && typeof message.reasoning === 'string' && message.reasoning.trim(),
+  );
+
+  return { content, model, finishReason, hasReasoning };
+}
+
+function emptyResponseMessage(completion: ParsedCompletion): string {
+  if (completion.finishReason === 'length') {
+    return 'Модель обрезала ответ по лимиту токенов. Повторите запрос или выберите другую модель.';
+  }
+  if (completion.finishReason === 'content_filter') {
+    return 'Модель отклонила запрос из-за фильтра содержимого. Переформулируйте тему курса.';
+  }
+  if (completion.hasReasoning) {
+    return 'Модель вернула только рассуждения без текста ответа. Попробуйте другую модель.';
+  }
+  return 'Модель вернула пустой ответ. Повторите запрос или выберите другую модель.';
 }
 
 export async function openRouterChat(
@@ -157,18 +257,26 @@ export async function openRouterChat(
     throw new OpenRouterError(response.status, 'OpenRouter вернул ответ, который не является JSON.');
   }
 
-  const content = contentFromResponse(payload);
-  if (!content.trim()) {
-    throw new OpenRouterError(response.status, 'Модель вернула пустой ответ. Попробуйте другую модель.');
+  const completion = parseCompletion(payload);
+
+  if (completion.error) {
+    throw new OpenRouterError(
+      response.status,
+      completion.error.message,
+      retryAfterSeconds(response),
+      {
+        provider: completion.error.provider ?? null,
+        code: completion.error.code ?? null,
+        retryable: true,
+      },
+    );
   }
 
-  const model =
-    typeof payload === 'object' &&
-    payload !== null &&
-    'model' in payload &&
-    typeof payload.model === 'string'
-      ? payload.model
-      : undefined;
+  if (!completion.content.trim()) {
+    throw new OpenRouterError(response.status, emptyResponseMessage(completion), null, {
+      retryable: true,
+    });
+  }
 
-  return { content, model };
+  return { content: completion.content, model: completion.model };
 }

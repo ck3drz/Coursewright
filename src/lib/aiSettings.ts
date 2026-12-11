@@ -3,6 +3,8 @@ import { DEFAULT_OPENROUTER_MODEL } from './openrouter';
 
 const SETTINGS_KEY = 'coursewright/openrouter/v1';
 
+const RETIRED_MODELS = new Set(['google/gemini-2.0-flash-exp:free']);
+
 export interface AiSettings {
   apiKey: string;
   model: string;
@@ -28,12 +30,13 @@ export function loadAiSettings(storage?: StorageLike): AiSettings {
     if (typeof parsed !== 'object' || parsed === null) return defaultAiSettings();
 
     const source = parsed as Record<string, unknown>;
+    const storedModel =
+      typeof source.model === 'string' && source.model.trim()
+        ? source.model
+        : DEFAULT_OPENROUTER_MODEL;
     return {
       apiKey: typeof source.apiKey === 'string' ? source.apiKey : '',
-      model:
-        typeof source.model === 'string' && source.model.trim()
-          ? source.model
-          : DEFAULT_OPENROUTER_MODEL,
+      model: RETIRED_MODELS.has(storedModel) ? DEFAULT_OPENROUTER_MODEL : storedModel,
       remember: source.remember === true,
     };
   } catch {

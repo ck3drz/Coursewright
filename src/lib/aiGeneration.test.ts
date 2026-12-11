@@ -73,6 +73,27 @@ describe('generateSkeleton', () => {
     expect(delays).toEqual([0]);
   });
 
+  it('повторяет запрос, если провайдер вернул пустой ответ', async () => {
+    let calls = 0;
+    const delays: number[] = [];
+    const chat: ChatFn = async () => {
+      calls += 1;
+      if (calls === 1) {
+        throw new OpenRouterError(200, 'Модель вернула пустой ответ.', null, { retryable: true });
+      }
+      return { content: JSON.stringify(demoBlueprint) };
+    };
+
+    const result = await generateSkeleton(chat, { topic: 'Python' }, {
+      model: 'test/model',
+      onRetry: ({ delayMs }) => delays.push(delayMs),
+    });
+
+    expect(result.attempts).toBe(1);
+    expect(calls).toBe(2);
+    expect(delays).toEqual([800]);
+  });
+
   it('падает после исчерпания попыток и сохраняет ошибки', async () => {
     const chat = vi.fn<ChatFn>(async () => ({ content: 'не JSON' }));
 

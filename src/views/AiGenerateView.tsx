@@ -75,7 +75,7 @@ function errorHint(error: OpenRouterError): string {
     return `Лимит запросов${provider}. ${wait} Можно выбрать другую бесплатную модель.`;
   }
   if (error.status === 404) return 'Модель не найдена. Проверьте её ID в каталоге OpenRouter.';
-  if (error.status === 0) return '';
+  if (error.status === 0 || error.status === 200) return '';
   return `OpenRouter вернул ошибку ${error.status}${provider}.`;
 }
 
@@ -125,13 +125,13 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
     saveAiSettings(next);
   }
 
-  function retryNotice({ delayMs }: { delayMs: number }) {
+  function retryNotice({ delayMs, error }: { delayMs: number; error: OpenRouterError }) {
     const seconds = Math.ceil(delayMs / 1000);
-    setMessage(
-      seconds > 0
-        ? `Модель ограничила запросы. Повторяю через ${seconds} с…`
-        : 'Модель ограничила запросы. Повторяю…',
-    );
+    const reason =
+      error.status === 200
+        ? 'Модель вернула пустой ответ.'
+        : 'Модель ограничила запросы.';
+    setMessage(seconds > 0 ? `${reason} Повторяю через ${seconds} с…` : `${reason} Повторяю…`);
   }
 
   async function handleSkeleton() {
@@ -450,8 +450,9 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
                 ))}
               </datalist>
               <p className="mt-1 text-[11px] leading-relaxed text-muted">
-                ID бесплатных моделей меняются. Ошибка «Provider returned error» означает, что
-                upstream-провайдер ограничил запросы: подождите или выберите другую модель.
+                По умолчанию — google/gemma-4-31b-it:free. ID бесплатных моделей меняются, а
+                «Provider returned error» или пустой ответ означают лимит провайдера: подождите
+                или выберите другую модель.
               </p>
             </label>
 
