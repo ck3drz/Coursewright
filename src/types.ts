@@ -93,6 +93,7 @@ export type Route =
   | { name: 'welcome' }
   | { name: 'about' }
   | { name: 'import' }
+  | { name: 'ai' }
   | { name: 'format' }
   | { name: 'demo' }
   | { name: 'course'; id: string }

@@ -1,0 +1,212 @@
+import type { CourseBlueprint, Lesson } from '../types';
+import type { ChatFn, ChatMessage } from './openrouter';
+import type { LessonPatch } from './lessonMaterial';
+import { buildLessonPrompt, parseLessonMaterial } from './lessonMaterial';
+import { buildSkeletonPrompt, type SkeletonPromptInput } from './prompt';
+import { parseBlueprintText, type ValidationIssue } from './validate';
+
+export interface AiGenerationOptions {
+  model: string;
+  signal?: AbortSignal;
+  maxAttempts?: number;
+}
+
+export interface SkeletonGenerationResult {
+  blueprint: CourseBlueprint;
+  warnings: string[];
+  attempts: number;
+}
+
+export interface LessonGenerationResult {
+  patch: LessonPatch;
+  warnings: string[];
+  attempts: number;
+}
+
+export interface BlueprintLesson {
+  moduleIndex: number;
+  lessonIndex: number;
+  moduleTitle: string;
+  lesson: Lesson;
+}
+
+export class AiGenerationError extends Error {
+  readonly issues: ValidationIssue[];
+  readonly raw: string;
+
+  constructor(message: string, issues: ValidationIssue[] = [], raw = '') {
+    super(message);
+    this.name = 'AiGenerationError';
+    this.issues = issues;
+    this.raw = raw;
+  }
+}
+
+type Parsed<T> =
+  | { ok: true; value: T; warnings: string[] }
+  | { ok: false; issues: ValidationIssue[] };
+
+function issueText(issues: ValidationIssue[]): string {
+  return issues
+    .slice(0, 12)
+    .map((issue) => (issue.path ? `${issue.path}: ${issue.message}` : issue.message))
+    .join('\n');
+}
+
+function repairMessage(issues: ValidationIssue[]): string {
+  return `Твой ответ не прошёл проверку. Исправь ошибки и верни ТОЛЬКО исправленный JSON без пояснений и markdown-обёртки.
+
+Ошибки:
+${issueText(issues)}`;
+}
+
+async function requestWithRepair<T>(
+  chat: ChatFn,
+  options: AiGenerationOptions,
+  messages: ChatMessage[],
+  parse: (raw: string) => Parsed<T>,
+  label: string,
+  maxTokens: number,
+): Promise<{ value: T; warnings: string[]; attempts: number }> {
+  const maxAttempts = options.maxAttempts ?? 3;
+  let current = [...messages];
+  let lastIssues: ValidationIssue[] = [];
+  let lastRaw = '';
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const response = await chat({
+      model: options.model,
+      messages: current,
+      signal: options.signal,
+      temperature: 0.4,
+      maxTokens,
+    });
+
+    lastRaw = response.content;
+    const parsed = parse(response.content);
+    if (parsed.ok) return { value: parsed.value, warnings: parsed.warnings, attempts: attempt };
+
+    lastIssues = parsed.issues;
+    current = [
+      ...current,
+      { role: 'assistant', content: response.content },
+      { role: 'user', content: repairMessage(parsed.issues) },
+    ];
+  }
+
+  throw new AiGenerationError(
+    `${label} не удалось получить за ${maxAttempts} попытки. Модель вернула ответ, который не прошёл валидацию.`,
+    lastIssues,
+    lastRaw,
+  );
+}
+
+function parseSkeleton(raw: string): Parsed<CourseBlueprint> {
+  const result = parseBlueprintText(raw);
+  if (!result.ok) return result;
+  return { ok: true, value: result.course, warnings: result.warnings };
+}
+
+function parseLesson(raw: string): Parsed<LessonPatch> {
+  const result = parseLessonMaterial(raw);
+  if (!result.ok) return result;
+  if (!result.patch.content.trim()) {
+    return {
+      ok: false,
+      issues: [{ path: 'content', message: 'Модель вернула пустой материал урока.' }],
+    };
+  }
+  return { ok: true, value: result.patch, warnings: result.warnings };
+}
+
+export function generateSkeleton(
+  chat: ChatFn,
+  input: SkeletonPromptInput,
+  options: AiGenerationOptions,
+): Promise<SkeletonGenerationResult> {
+  return requestWithRepair(
+    chat,
+    options,
+    [
+      {
+        role: 'system',
+        content:
+          'Ты помогаешь собрать учебный курс. Отвечай только валидным JSON по схеме course-blueprint/v1, без пояснений и markdown.',
+      },
+      { role: 'user', content: buildSkeletonPrompt(input) },
+    ],
+    parseSkeleton,
+    'Каркас курса',
+    4096,
+  ).then((result) => ({
+    blueprint: result.value,
+    warnings: result.warnings,
+    attempts: result.attempts,
+  }));
+}
+
+export function generateLesson(
+  chat: ChatFn,
+  blueprint: CourseBlueprint,
+  moduleIndex: number,
+  lessonIndex: number,
+  options: AiGenerationOptions,
+): Promise<LessonGenerationResult> {
+  return requestWithRepair(
+    chat,
+    options,
+    [
+      {
+        role: 'system',
+        content:
+          'Ты автор учебного материала. Отвечай только валидным JSON одного урока или готовым Markdown без пояснений.',
+      },
+      { role: 'user', content: buildLessonPrompt(blueprint, moduleIndex, lessonIndex) },
+    ],
+    parseLesson,
+    'Материал урока',
+    3500,
+  ).then((result) => ({
+    patch: result.value,
+    warnings: result.warnings,
+    attempts: result.attempts,
+  }));
+}
+
+export function applyLessonPatchToBlueprint(
+  blueprint: CourseBlueprint,
+  moduleIndex: number,
+  lessonIndex: number,
+  patch: LessonPatch,
+): CourseBlueprint {
+  return {
+    ...blueprint,
+    modules: blueprint.modules.map((module, mi) => {
+      if (mi !== moduleIndex) return module;
+      return {
+        ...module,
+        lessons: module.lessons.map((lesson, li) => {
+          if (li !== lessonIndex) return lesson;
+          const next: Lesson = {
+            ...lesson,
+            content: patch.content,
+          };
+          if (patch.resources) next.resources = patch.resources;
+          if (patch.quiz) next.quiz = patch.quiz;
+          return next;
+        }),
+      };
+    }),
+  };
+}
+
+export function flattenBlueprintLessons(blueprint: CourseBlueprint): BlueprintLesson[] {
+  return blueprint.modules.flatMap((module, moduleIndex) =>
+    module.lessons.map((lesson, lessonIndex) => ({
+      moduleIndex,
+      lessonIndex,
+      moduleTitle: module.title,
+      lesson,
+    })),
+  );
+}

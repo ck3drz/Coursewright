@@ -1,0 +1,169 @@
+import { describe, expect, it, vi } from 'vitest';
+import { demoBlueprint } from '../data/demo';
+import type { ChatFn, ChatMessage } from './openrouter';
+import {
+  AiGenerationError,
+  applyLessonPatchToBlueprint,
+  flattenBlueprintLessons,
+  generateLesson,
+  generateSkeleton,
+} from './aiGeneration';
+import { buildSkeletonPrompt } from './prompt';
+
+function chatWith(responses: string[]): ChatFn {
+  let index = 0;
+  return async () => {
+    const content = responses[Math.min(index, responses.length - 1)];
+    index += 1;
+    return { content, model: 'test/model' };
+  };
+}
+
+describe('generateSkeleton', () => {
+  it('возвращает каркас из валидного ответа', async () => {
+    const result = await generateSkeleton(
+      chatWith([JSON.stringify(demoBlueprint)]),
+      { topic: 'Python' },
+      { model: 'test/model' },
+    );
+
+    expect(result.attempts).toBe(1);
+    expect(result.blueprint.title).toBe(demoBlueprint.title);
+    expect(result.blueprint.modules).toHaveLength(4);
+  });
+
+  it('отправляет ошибки валидатора на повторное исправление', async () => {
+    const calls: ChatMessage[][] = [];
+    const responses = [
+      JSON.stringify({ schema: 'course-blueprint/v1', title: 'Курс', modules: [] }),
+      JSON.stringify(demoBlueprint),
+    ];
+    let index = 0;
+    const chat: ChatFn = async (options) => {
+      calls.push(options.messages);
+      const content = responses[Math.min(index, responses.length - 1)];
+      index += 1;
+      return { content };
+    };
+
+    const result = await generateSkeleton(chat, { topic: 'Python' }, { model: 'test/model' });
+
+    expect(result.attempts).toBe(2);
+    expect(calls).toHaveLength(2);
+    expect(calls[1].some((message) => message.content.includes('не прошёл проверку'))).toBe(true);
+    expect(calls[1].some((message) => message.content.includes('modules'))).toBe(true);
+  });
+
+  it('падает после исчерпания попыток и сохраняет ошибки', async () => {
+    const chat = vi.fn<ChatFn>(async () => ({ content: 'не JSON' }));
+
+    await expect(
+      generateSkeleton(chat, { topic: 'Python' }, { model: 'test/model', maxAttempts: 2 }),
+    ).rejects.toMatchObject({
+      name: 'AiGenerationError',
+      issues: expect.any(Array),
+    });
+
+    expect(chat).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('generateLesson', () => {
+  it('разбирает JSON урока и возвращает патч', async () => {
+    const result = await generateLesson(
+      chatWith([
+        JSON.stringify({
+          title: 'Переменные',
+          type: 'reading',
+          estimated_minutes: 20,
+          content: '## Переменные\n\nЭто достаточно длинный материал для урока.',
+        }),
+      ]),
+      demoBlueprint,
+      0,
+      0,
+      { model: 'test/model' },
+    );
+
+    expect(result.attempts).toBe(1);
+    expect(result.patch.content).toContain('Переменные');
+  });
+
+  it('исправляет ошибки в ответе модели', async () => {
+    const result = await generateLesson(
+      chatWith([
+        '{ сломанный JSON',
+        JSON.stringify({ content: '## Готовый урок\n\nТекст урока.' }),
+      ]),
+      demoBlueprint,
+      0,
+      0,
+      { model: 'test/model' },
+    );
+
+    expect(result.attempts).toBe(2);
+    expect(result.patch.content).toContain('Готовый урок');
+  });
+
+  it('не принимает пустой материал и просит повторить', async () => {
+    const result = await generateLesson(
+      chatWith([
+        JSON.stringify({ content: '' }),
+        JSON.stringify({ content: '## Нормальный урок\n\nТекст урока.' }),
+      ]),
+      demoBlueprint,
+      0,
+      0,
+      { model: 'test/model' },
+    );
+
+    expect(result.attempts).toBe(2);
+    expect(result.patch.content).toContain('Нормальный урок');
+  });
+});
+
+describe('buildSkeletonPrompt', () => {
+  it('подставляет параметры запроса вместо плейсхолдеров', () => {
+    const prompt = buildSkeletonPrompt({
+      topic: 'Python',
+      audience: 'Новичкам',
+      duration: '4 недели',
+      hoursPerWeek: '2 часа',
+    });
+
+    expect(prompt).toContain('«Python»');
+    expect(prompt).toContain('Кому: Новичкам. Срок: 4 недели. Сколько времени в неделю: 2 часа.');
+    expect(prompt).not.toContain('ТЕМА КУРСА');
+    expect(prompt).not.toContain('АУДИТОРИЯ');
+  });
+});
+
+describe('blueprint helpers', () => {
+  it('применяет патч только к нужному уроку', () => {
+    const next = applyLessonPatchToBlueprint(demoBlueprint, 0, 0, {
+      content: 'Новый материал',
+      resources: [{ title: 'Документация', url: 'https://example.com' }],
+    });
+
+    expect(next.modules[0].lessons[0].content).toBe('Новый материал');
+    expect(next.modules[0].lessons[0].resources).toHaveLength(1);
+    expect(next.modules[0].lessons[1]).toEqual(demoBlueprint.modules[0].lessons[1]);
+    expect(next.modules[1]).toEqual(demoBlueprint.modules[1]);
+  });
+
+  it('разворачивает уроки с их индексами', () => {
+    const lessons = flattenBlueprintLessons(demoBlueprint);
+
+    expect(lessons.length).toBe(
+      demoBlueprint.modules.reduce((sum, module) => sum + module.lessons.length, 0),
+    );
+    expect(lessons[0]).toMatchObject({ moduleIndex: 0, lessonIndex: 0 });
+  });
+
+  it('AiGenerationError хранит ошибки и сырой ответ', () => {
+    const error = new AiGenerationError('fail', [{ path: 'modules', message: 'bad' }], 'raw');
+
+    expect(error.issues).toHaveLength(1);
+    expect(error.raw).toBe('raw');
+  });
+});

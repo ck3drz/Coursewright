@@ -35,6 +35,12 @@ export function Header({ route }: { route: Route }) {
             Формат
           </a>
           <a
+            href="#/ai"
+            className={`hidden sm:inline-flex ${navClass(route.name === 'ai')}`}
+          >
+            AI
+          </a>
+          <a
             href="#/about"
             className={`hidden md:inline-flex ${navClass(route.name === 'about')}`}
           >

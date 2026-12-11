@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Logo } from './Logo';
-import { BookIcon, CodeIcon, PlusIcon } from './Icons';
+import { BookIcon, CodeIcon, PlusIcon, SparkIcon } from './Icons';
 
 interface CourseSidebarProps {
   courseTitle: string;
@@ -50,6 +50,9 @@ export function CourseSidebar({ courseTitle }: CourseSidebarProps) {
         </SideLink>
         <SideLink href="#/format" icon={<CodeIcon className="h-4 w-4" />}>
           Формат
+        </SideLink>
+        <SideLink href="#/ai" icon={<SparkIcon className="h-4 w-4" />}>
+          AI-режим
         </SideLink>
       </nav>
 

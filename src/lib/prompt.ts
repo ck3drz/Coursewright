@@ -1,3 +1,22 @@
+export interface SkeletonPromptInput {
+  topic: string;
+  audience?: string;
+  duration?: string;
+  hoursPerWeek?: string;
+}
+
+export function buildSkeletonPrompt(input: SkeletonPromptInput): string {
+  const topic = input.topic.trim();
+  const audience = input.audience?.trim() || 'не указана';
+  const duration = input.duration?.trim() || 'не указан';
+  const hours = input.hoursPerWeek?.trim() || 'не указано';
+
+  return SKELETON_PROMPT_TEXT.replace('«ТЕМА КУРСА»', `«${topic}»`).replace(
+    'Кому: АУДИТОРИЯ. Срок: СРОК. Сколько времени в неделю: ЧАСЫ.',
+    `Кому: ${audience}. Срок: ${duration}. Сколько времени в неделю: ${hours}.`,
+  );
+}
+
 export const SKELETON_PROMPT_TEXT = `Ты — методист и проектировщик учебных программ. Составь каркас курса по теме: «ТЕМА КУРСА».
 
 Кому: АУДИТОРИЯ. Срок: СРОК. Сколько времени в неделю: ЧАСЫ.

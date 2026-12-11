@@ -4,7 +4,7 @@ import { createDemoCourse } from '../data/demo';
 import { courseToJson } from '../lib/export';
 import { ImportPanel } from '../components/ImportPanel';
 import { PromptCard } from '../components/PromptCard';
-import { ArrowLeftIcon } from '../components/Icons';
+import { ArrowLeftIcon, ArrowRightIcon, SparkIcon } from '../components/Icons';
 
 export function ImportView({ onImport }: { onImport: (course: CourseBlueprint) => void }) {
   const demoJson = useMemo(() => courseToJson(createDemoCourse()), []);
@@ -30,6 +30,29 @@ export function ImportView({ onImport }: { onImport: (course: CourseBlueprint) =
         <ImportPanel demoJson={demoJson} onImport={onImport} />
 
         <div className="space-y-5">
+          <section className="rounded-2xl border border-accent/30 bg-accent-soft/30 p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.18em] text-accent">
+                  Новый эксперимент
+                </p>
+                <h2 className="mt-1 font-display text-xl">Сгенерировать через OpenRouter</h2>
+              </div>
+              <SparkIcon className="h-5 w-5 shrink-0 text-accent" />
+            </div>
+            <p className="mt-2 text-xs leading-relaxed text-muted">
+              Свой ключ OpenRouter, каркас и материалы уроков по одному запросу. Это сетевой режим:
+              тема и структура курса уходят в OpenRouter, а ключ хранится только в браузере.
+            </p>
+            <a
+              href="#/ai"
+              className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
+            >
+              Открыть AI-режим
+              <ArrowRightIcon className="h-3.5 w-3.5" />
+            </a>
+          </section>
+
           <PromptCard />
 
           <section className="rounded-2xl border border-line bg-surface p-5">
