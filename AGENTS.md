@@ -7,7 +7,7 @@ Coursewright is a client-only React SPA that turns a Course Blueprint JSON into 
 - Node 20+ and pnpm. Install with `pnpm install`.
 - `pnpm dev` — Vite dev server at `http://localhost:5173`; `#/demo` opens the demo course.
 - `pnpm build` — runs `tsc --noEmit` then `vite build`. This is the typecheck; there is no separate lint or typecheck script and no ESLint/Prettier config.
-- `pnpm test` — Vitest, currently 59 tests.
+- `pnpm test` — Vitest, currently 62 tests.
   - Single file: `pnpm test src/lib/validate.test.ts`
   - Single test: `pnpm test -t "имя теста"`
 - `pnpm serve` — serves `dist` at `http://127.0.0.1:4173` with SPA fallback to `index.html`. `pnpm preview` is Vite's own preview server.
@@ -33,7 +33,7 @@ Coursewright is a client-only React SPA that turns a Course Blueprint JSON into 
 - Persistence is defensive: `src/lib/store.ts` normalizes and silently drops malformed stored data. Add new persisted fields to `normalizeProgress` / `normalizeCourse` and cover them in `src/lib/store.test.ts`, or data will disappear on reload.
 - Import validation is custom, not `ajv`. `src/lib/validate.ts` leniently strips BOM, Markdown fences, and surrounding prose, repairs smart quotes and trailing commas, and returns Russian issues with field paths such as `modules[0].lessons[1].type` (capped at 30). Limits and defaults live in that file.
 - When changing the blueprint format, keep these in sync: `src/types.ts`, `src/lib/validate.ts`, `public/schema/course-blueprint-v1.json`, `src/views/FormatView.tsx`, `src/lib/prompt.ts`, `src/lib/lessonMaterial.ts`, and `README.md`.
-- AI mode is optional BYOK: requests go directly from the browser to OpenRouter, and the key is stored only when the user enables “remember”. Never add a shared/bundled API key. Prompts send course topic/structure, not notes or progress. `#/ai` UI is `src/views/AiGenerateView.tsx`; the manual import flow must keep working without a key.
+- AI mode is optional BYOK: requests go directly from the browser to OpenRouter, and the key is stored only when the user enables “remember”. Never add a shared/bundled API key. Prompts send course topic/structure, not notes or progress. `#/ai` UI is `src/views/AiGenerateView.tsx`; the lesson page also has a per-lesson BYOK button in `src/components/LessonMaterial.tsx`. The manual import flow must keep working without a key.
 - Model-provided Markdown must go through `renderMarkdown` (`marked` + `DOMPurify`). Do not bypass sanitization with raw `dangerouslySetInnerHTML`; the renderer also forces external links to open in a new tab with `noopener noreferrer`.
 - Dates are local-time based and day keys are `YYYY-MM-DD` from `src/lib/dates.ts`. Do not group calendar days with UTC `toISOString()`.
 - Tailwind 4 runs through `@tailwindcss/vite`; theme tokens (colors, fonts) are defined in `src/index.css` under `@theme` (for example `bg-paper`, `text-ink`, `font-display`). Prefer tokens over raw hex values.

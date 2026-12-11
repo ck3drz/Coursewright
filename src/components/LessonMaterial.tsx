@@ -1,10 +1,18 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { CourseBlueprint } from '../types';
 import type { ValidationIssue } from '../lib/validate';
 import { buildLessonPrompt, parseLessonMaterial, type LessonPatch } from '../lib/lessonMaterial';
+import { describeAiError, generateLesson } from '../lib/aiGeneration';
+import { loadAiSettings, saveAiSettings, type AiSettings } from '../lib/aiSettings';
+import {
+  DEFAULT_OPENROUTER_MODEL,
+  FREE_MODEL_SUGGESTIONS,
+  openRouterChat,
+  type ChatFn,
+} from '../lib/openrouter';
 import { CopyButton } from './CopyButton';
-import { CheckIcon, CloseIcon, PencilIcon, PlusIcon } from './Icons';
+import { CheckIcon, CloseIcon, PencilIcon, PlusIcon, SparkIcon } from './Icons';
 
 interface LessonMaterialProps {
   course: CourseBlueprint;
@@ -35,6 +43,16 @@ export function LessonMaterial({
   const [warnings, setWarnings] = useState<string[]>([]);
   const [applied, setApplied] = useState(false);
 
+  const [aiSettings, setAiSettings] = useState<AiSettings>(() => loadAiSettings());
+  const [showAiSettings, setShowAiSettings] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiNotice, setAiNotice] = useState('');
+  const [aiError, setAiError] = useState('');
+  const [aiIssues, setAiIssues] = useState<ValidationIssue[]>([]);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => () => abortRef.current?.abort(), []);
+
   const prompt = buildLessonPrompt(course, moduleIndex, lessonIndex);
 
   function apply() {
@@ -51,6 +69,68 @@ export function LessonMaterial({
     setText('');
     onApply(result.patch);
     if (result.warnings.length === 0) setOpen(false);
+  }
+
+  function handleRememberChange(checked: boolean) {
+    const next = { ...aiSettings, remember: checked };
+    setAiSettings(next);
+    saveAiSettings(next);
+  }
+
+  async function generateWithByok() {
+    if (aiBusy) return;
+
+    if (!aiSettings.apiKey.trim()) {
+      setShowAiSettings(true);
+      setAiError('Введите API-ключ OpenRouter — он нужен для запроса и хранится только в браузере.');
+      return;
+    }
+
+    saveAiSettings(aiSettings);
+    setAiBusy(true);
+    setAiError('');
+    setAiIssues([]);
+    setAiNotice('Запрос ушёл в OpenRouter…');
+    setIssues(null);
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const chat: ChatFn = (options) => openRouterChat(aiSettings.apiKey, options);
+
+    try {
+      const result = await generateLesson(chat, course, moduleIndex, lessonIndex, {
+        model: aiSettings.model.trim() || DEFAULT_OPENROUTER_MODEL,
+        signal: controller.signal,
+        onRetry: ({ delayMs, error }) => {
+          const seconds = Math.ceil(delayMs / 1000);
+          const reason =
+            error.status === 200
+              ? 'Модель вернула пустой ответ.'
+              : 'Модель ограничила запросы.';
+          setAiNotice(
+            seconds > 0 ? `${reason} Повторяю через ${seconds} с…` : `${reason} Повторяю…`,
+          );
+        },
+      });
+
+      setAiNotice('');
+      setWarnings(result.warnings);
+      setApplied(true);
+      onApply(result.patch);
+      if (result.warnings.length === 0) setOpen(false);
+    } catch (error) {
+      setAiNotice('');
+      if (controller.signal.aborted) {
+        setAiError('Генерация остановлена.');
+      } else {
+        const info = describeAiError(error);
+        setAiError(info.message);
+        setAiIssues(info.issues);
+      }
+    } finally {
+      setAiBusy(false);
+      abortRef.current = null;
+    }
   }
 
   if (hasContent && !open) {
@@ -107,7 +187,165 @@ export function LessonMaterial({
         )}
       </div>
 
+      <div className="mt-5 rounded-2xl border border-accent/25 bg-accent-soft/30 p-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="flex items-center gap-1.5 text-sm font-medium">
+              <SparkIcon className="h-4 w-4 text-accent" />
+              Собрать с помощью BYOK
+            </p>
+            <p className="mt-1 max-w-lg text-[11px] leading-relaxed text-muted">
+              Coursewright отправит в OpenRouter план курса и этот урок, а ответ сразу вставит в
+              материал. Ключ остаётся в браузере.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void generateWithByok()}
+              disabled={aiBusy}
+              className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
+            >
+              <SparkIcon className="h-3.5 w-3.5" />
+              {aiBusy
+                ? 'Собираю…'
+                : aiSettings.apiKey.trim()
+                  ? 'Собрать урок'
+                  : 'Подключить ключ'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAiSettings((value) => !value)}
+              disabled={aiBusy}
+              className="rounded-full border border-line bg-surface px-3 py-2 text-xs text-muted transition hover:border-accent/40 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {showAiSettings ? 'Скрыть' : 'Настройки'}
+            </button>
+          </div>
+        </div>
+
+        {aiBusy && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-paper/60 px-3 py-2">
+            <p className="text-[11px] leading-relaxed text-muted">
+              {aiNotice || 'Запрос ушёл в OpenRouter…'}
+            </p>
+            <button
+              type="button"
+              onClick={() => abortRef.current?.abort()}
+              className="inline-flex items-center gap-1 rounded-full border border-line px-2.5 py-1 text-[11px] text-muted transition hover:border-clay/40 hover:text-clay"
+            >
+              <CloseIcon className="h-3 w-3" />
+              Остановить
+            </button>
+          </div>
+        )}
+
+        {showAiSettings && (
+          <div className="mt-3 space-y-3 border-t border-line pt-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block">
+                <span className="text-[10px] uppercase tracking-[0.16em] text-muted">
+                  API-ключ OpenRouter
+                </span>
+                <input
+                  type="password"
+                  value={aiSettings.apiKey}
+                  onChange={(event) =>
+                    setAiSettings((prev) => ({ ...prev, apiKey: event.target.value }))
+                  }
+                  onBlur={(event) =>
+                    saveAiSettings({ ...aiSettings, apiKey: event.currentTarget.value })
+                  }
+                  placeholder="sk-or-v1-..."
+                  autoComplete="off"
+                  disabled={aiBusy}
+                  className="mt-1 w-full rounded-xl border border-line bg-paper/60 px-3 py-2 font-mono text-[11px] text-ink placeholder:text-muted/60 focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:opacity-60"
+                />
+              </label>
+              <label className="block">
+                <span className="text-[10px] uppercase tracking-[0.16em] text-muted">Модель</span>
+                <input
+                  type="text"
+                  list="lesson-openrouter-models"
+                  value={aiSettings.model}
+                  onChange={(event) =>
+                    setAiSettings((prev) => ({ ...prev, model: event.target.value }))
+                  }
+                  onBlur={(event) =>
+                    saveAiSettings({ ...aiSettings, model: event.currentTarget.value })
+                  }
+                  disabled={aiBusy}
+                  className="mt-1 w-full rounded-xl border border-line bg-paper/60 px-3 py-2 font-mono text-[11px] text-ink placeholder:text-muted/60 focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:opacity-60"
+                />
+                <datalist id="lesson-openrouter-models">
+                  {FREE_MODEL_SUGGESTIONS.map((model) => (
+                    <option key={model} value={model} />
+                  ))}
+                </datalist>
+              </label>
+            </div>
+
+            <label className="flex items-start gap-2 text-[11px] leading-relaxed text-muted">
+              <input
+                type="checkbox"
+                checked={aiSettings.remember}
+                onChange={(event) => handleRememberChange(event.target.checked)}
+                disabled={aiBusy}
+                className="mt-0.5 h-3.5 w-3.5 accent-[var(--color-accent)]"
+              />
+              Запомнить ключ в этом браузере. Без галочки он живёт до перезагрузки страницы.
+            </label>
+
+            <p className="text-[11px] leading-relaxed text-muted">
+              Актуальные бесплатные модели — в{' '}
+              <a
+                href="https://openrouter.ai/models?max_price=0"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-accent hover:underline"
+              >
+                каталоге OpenRouter
+              </a>
+              . Общий режим генерации — на странице{' '}
+              <a href="#/ai" className="font-medium text-accent hover:underline">
+                AI-режим
+              </a>
+              .
+            </p>
+          </div>
+        )}
+
+        {aiError && (
+          <div className="mt-3 rounded-xl border border-clay/25 bg-clay/5 px-3 py-2">
+            <p className="text-xs leading-relaxed text-clay">{aiError}</p>
+            {aiIssues.length > 0 && (
+              <ul className="mt-1.5 space-y-1">
+                {aiIssues.slice(0, 6).map((issue, index) => (
+                  <li
+                    key={`${issue.path}-${index}`}
+                    className="text-[11px] leading-relaxed text-ink/80"
+                  >
+                    {issue.path && (
+                      <code className="mr-1.5 rounded bg-surface px-1 py-0.5 font-mono text-[10px] text-clay">
+                        {issue.path}
+                      </code>
+                    )}
+                    {issue.message}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
+
       <div className="mt-5 space-y-5">
+        <div className="flex items-center gap-3">
+          <span className="h-px flex-1 bg-line" />
+          <span className="text-[10px] uppercase tracking-[0.18em] text-muted">Или вручную</span>
+          <span className="h-px flex-1 bg-line" />
+        </div>
+
         <div className="flex gap-3">
           <StepNumber>1</StepNumber>
           <div className="min-w-0 flex-1">

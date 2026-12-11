@@ -19,6 +19,7 @@ export interface ChatOptions {
   signal?: AbortSignal;
   temperature?: number;
   maxTokens?: number;
+  timeoutMs?: number;
 }
 
 export interface ChatResult {
@@ -212,6 +213,47 @@ function emptyResponseMessage(completion: ParsedCompletion): string {
   return 'Модель вернула пустой ответ. Повторите запрос или выберите другую модель.';
 }
 
+export const DEFAULT_TIMEOUT_MS = 120_000;
+
+interface TimeoutGuard {
+  signal: AbortSignal;
+  didTimeout: () => boolean;
+  cleanup: () => void;
+}
+
+function withTimeout(signal: AbortSignal | undefined, timeoutMs: number): TimeoutGuard {
+  const controller = new AbortController();
+  let timedOut = false;
+
+  const forwardAbort = () => controller.abort();
+  if (signal) {
+    if (signal.aborted) controller.abort();
+    else signal.addEventListener('abort', forwardAbort, { once: true });
+  }
+
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  return {
+    signal: controller.signal,
+    didTimeout: () => timedOut,
+    cleanup: () => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', forwardAbort);
+    },
+  };
+}
+
+function timeoutError(timeoutMs: number): OpenRouterError {
+  const seconds = Math.round(timeoutMs / 1000);
+  return new OpenRouterError(
+    0,
+    `Модель не ответила за ${seconds} с. Попробуйте другую модель или повторите запрос позже.`,
+  );
+}
+
 export async function openRouterChat(
   apiKey: string,
   options: ChatOptions,
@@ -227,56 +269,66 @@ export async function openRouterChat(
     headers['X-Title'] = 'Coursewright';
   }
 
-  let response: Response;
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const guard = withTimeout(options.signal, timeoutMs);
+
   try {
-    response = await fetchImpl(OPENROUTER_URL, {
-      method: 'POST',
-      signal: options.signal,
-      headers,
-      body: JSON.stringify({
-        model: options.model,
-        messages: options.messages,
-        temperature: options.temperature ?? 0.4,
-        max_tokens: options.maxTokens ?? 4096,
-      }),
-    });
-  } catch (error) {
-    if ((error as Error).name === 'AbortError') throw error;
-    throw new OpenRouterError(
-      0,
-      'Не удалось связаться с OpenRouter. Проверьте интернет, VPN или блокировку запросов браузером.',
-    );
-  }
+    let response: Response;
+    try {
+      response = await fetchImpl(OPENROUTER_URL, {
+        method: 'POST',
+        signal: guard.signal,
+        headers,
+        body: JSON.stringify({
+          model: options.model,
+          messages: options.messages,
+          temperature: options.temperature ?? 0.4,
+          max_tokens: options.maxTokens ?? 4096,
+        }),
+      });
+    } catch (error) {
+      if (guard.didTimeout()) throw timeoutError(timeoutMs);
+      if ((error as Error).name === 'AbortError') throw error;
+      throw new OpenRouterError(
+        0,
+        'Не удалось связаться с OpenRouter. Проверьте интернет, VPN или блокировку запросов браузером.',
+      );
+    }
 
-  if (!response.ok) throw await responseError(response);
+    if (!response.ok) throw await responseError(response);
 
-  let payload: unknown;
-  try {
-    payload = await response.json();
-  } catch {
-    throw new OpenRouterError(response.status, 'OpenRouter вернул ответ, который не является JSON.');
-  }
+    let payload: unknown;
+    try {
+      payload = await response.json();
+    } catch (error) {
+      if (guard.didTimeout()) throw timeoutError(timeoutMs);
+      if ((error as Error).name === 'AbortError') throw error;
+      throw new OpenRouterError(response.status, 'OpenRouter вернул ответ, который не является JSON.');
+    }
 
-  const completion = parseCompletion(payload);
+    const completion = parseCompletion(payload);
 
-  if (completion.error) {
-    throw new OpenRouterError(
-      response.status,
-      completion.error.message,
-      retryAfterSeconds(response),
-      {
-        provider: completion.error.provider ?? null,
-        code: completion.error.code ?? null,
+    if (completion.error) {
+      throw new OpenRouterError(
+        response.status,
+        completion.error.message,
+        retryAfterSeconds(response),
+        {
+          provider: completion.error.provider ?? null,
+          code: completion.error.code ?? null,
+          retryable: true,
+        },
+      );
+    }
+
+    if (!completion.content.trim()) {
+      throw new OpenRouterError(response.status, emptyResponseMessage(completion), null, {
         retryable: true,
-      },
-    );
-  }
+      });
+    }
 
-  if (!completion.content.trim()) {
-    throw new OpenRouterError(response.status, emptyResponseMessage(completion), null, {
-      retryable: true,
-    });
+    return { content: completion.content, model: completion.model };
+  } finally {
+    guard.cleanup();
   }
-
-  return { content: completion.content, model: completion.model };
 }

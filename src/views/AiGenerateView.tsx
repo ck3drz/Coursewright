@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
 import type { CourseBlueprint } from '../types';
 import {
-  AiGenerationError,
   applyLessonPatchToBlueprint,
+  describeAiError,
   flattenBlueprintLessons,
   generateLesson,
   generateSkeleton,
@@ -62,38 +62,6 @@ function minutesCount(blueprint: CourseBlueprint): number {
       sum + module.lessons.reduce((acc, lesson) => acc + lesson.estimated_minutes, 0),
     0,
   );
-}
-
-function errorHint(error: OpenRouterError): string {
-  const provider = error.provider ? ` (${error.provider})` : '';
-  if (error.status === 401) return 'Ключ не принят. Проверьте его в OpenRouter.';
-  if (error.status === 402) return 'На аккаунте OpenRouter закончились средства.';
-  if (error.status === 429) {
-    const wait = error.retryAfter
-      ? `Повторите примерно через ${error.retryAfter} с.`
-      : 'Подождите 1–5 минут.';
-    return `Лимит запросов${provider}. ${wait} Можно выбрать другую бесплатную модель.`;
-  }
-  if (error.status === 404) return 'Модель не найдена. Проверьте её ID в каталоге OpenRouter.';
-  if (error.status === 0 || error.status === 200) return '';
-  return `OpenRouter вернул ошибку ${error.status}${provider}.`;
-}
-
-function describeError(error: unknown): { message: string; issues: ValidationIssue[] } {
-  if (error instanceof AiGenerationError) {
-    return { message: error.message, issues: error.issues };
-  }
-  if (error instanceof OpenRouterError) {
-    const detail = error.status === 429 ? '' : error.message;
-    return { message: `${errorHint(error)} ${detail}`.trim(), issues: [] };
-  }
-  if (error instanceof Error && error.name === 'AbortError') {
-    return { message: 'Генерация остановлена.', issues: [] };
-  }
-  return {
-    message: error instanceof Error ? error.message : 'Неизвестная ошибка генерации.',
-    issues: [],
-  };
 }
 
 export function AiGenerateView({ onImport }: AiGenerateViewProps) {
@@ -177,7 +145,7 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
       if (controller.signal.aborted) {
         setMessage('Генерация остановлена.');
       } else {
-        const info = describeError(error);
+        const info = describeAiError(error);
         setMessage(info.message);
         setIssues(info.issues);
       }
@@ -237,7 +205,7 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
         } catch (error) {
           if (controller.signal.aborted) break;
           failed += 1;
-          const info = describeError(error);
+          const info = describeAiError(error);
           setFailures((prev) => [
             ...prev,
             {
@@ -245,13 +213,7 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
               message: info.message,
             },
           ]);
-          if (
-            error instanceof OpenRouterError &&
-            (error.status === 401 ||
-              error.status === 402 ||
-              error.status === 404 ||
-              error.status === 429)
-          ) {
+          if (error instanceof OpenRouterError) {
             fatalError = info.message;
             break;
           }
@@ -324,7 +286,7 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
       if (controller.signal.aborted) {
         setMessage('Генерация остановлена.');
       } else {
-        const info = describeError(error);
+        const info = describeAiError(error);
         setMessage(info.message);
         setIssues(info.issues);
       }
@@ -342,6 +304,12 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
     setFailures([]);
     setMessage('');
     setProgress(EMPTY_PROGRESS);
+  }
+
+  function importDraft() {
+    if (!blueprint) return;
+    abortRef.current?.abort();
+    onImport(blueprint);
   }
 
   return (
@@ -794,15 +762,14 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => onImport(blueprint)}
-                  disabled={isBusy}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-accent-soft px-4 py-2 text-xs font-medium text-accent transition hover:bg-accent-soft/70 disabled:cursor-not-allowed disabled:opacity-50"
+                  onClick={importDraft}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-accent-soft px-4 py-2 text-xs font-medium text-accent transition hover:bg-accent-soft/70"
                 >
                   Импортировать курс
                   <ArrowRightIcon className="h-3.5 w-3.5" />
                 </button>
                 <span className="text-[11px] text-muted">
-                  Материалы можно дособрать уже внутри курса.
+                  Материалы можно дособрать уже внутри курса — кнопкой BYOK на странице урока.
                 </span>
               </div>
             </section>

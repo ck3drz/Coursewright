@@ -26,6 +26,12 @@ describe('aiSettings', () => {
     expect(loadAiSettings(storage).apiKey).toBe('');
   });
 
+  it('помнит ключ без запоминания до перезагрузки вкладки', () => {
+    saveAiSettings({ apiKey: 'session-key', model: 'test/model', remember: false });
+
+    expect(loadAiSettings().apiKey).toBe('session-key');
+  });
+
   it('сохраняет и загружает ключ при включённом запоминании', () => {
     const storage = memoryStorage();
 

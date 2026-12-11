@@ -155,4 +155,57 @@ describe('openRouterChat', () => {
       message: expect.stringContaining('только рассуждения'),
     });
   });
+
+  it('прерывает зависший запрос по таймауту', async () => {
+    const fetchImpl = vi.fn(
+      (_url: string, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('Aborted', 'AbortError'));
+          });
+        }),
+    );
+
+    await expect(
+      openRouterChat(
+        'key',
+        {
+          model: 'test/model',
+          messages: [{ role: 'user', content: 'привет' }],
+          timeoutMs: 20,
+        },
+        fetchImpl as unknown as typeof fetch,
+      ),
+    ).rejects.toMatchObject({
+      name: 'OpenRouterError',
+      status: 0,
+      message: expect.stringContaining('не ответила'),
+    });
+  });
+
+  it('пробрасывает ручную отмену как AbortError', async () => {
+    const controller = new AbortController();
+    const fetchImpl = vi.fn(
+      (_url: string, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('Aborted', 'AbortError'));
+          });
+          controller.abort();
+        }),
+    );
+
+    await expect(
+      openRouterChat(
+        'key',
+        {
+          model: 'test/model',
+          messages: [{ role: 'user', content: 'привет' }],
+          signal: controller.signal,
+          timeoutMs: 5_000,
+        },
+        fetchImpl as unknown as typeof fetch,
+      ),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+  });
 });

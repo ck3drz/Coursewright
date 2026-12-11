@@ -43,6 +43,41 @@ export class AiGenerationError extends Error {
   }
 }
 
+function openRouterHint(error: OpenRouterError): string {
+  const provider = error.provider ? ` (${error.provider})` : '';
+  if (error.status === 401) return 'Ключ не принят. Проверьте его в OpenRouter.';
+  if (error.status === 402) return 'На аккаунте OpenRouter закончились средства.';
+  if (error.status === 429) {
+    const wait = error.retryAfter
+      ? `Повторите примерно через ${error.retryAfter} с.`
+      : 'Подождите 1–5 минут.';
+    return `Лимит запросов${provider}. ${wait} Можно выбрать другую бесплатную модель.`;
+  }
+  if (error.status === 404) return 'Модель не найдена. Проверьте её ID в каталоге OpenRouter.';
+  if (error.status === 0 || error.status === 200) return '';
+  return `OpenRouter вернул ошибку ${error.status}${provider}.`;
+}
+
+export function describeAiError(error: unknown): {
+  message: string;
+  issues: ValidationIssue[];
+} {
+  if (error instanceof AiGenerationError) {
+    return { message: error.message, issues: error.issues };
+  }
+  if (error instanceof OpenRouterError) {
+    const detail = error.status === 429 ? '' : error.message;
+    return { message: `${openRouterHint(error)} ${detail}`.trim(), issues: [] };
+  }
+  if (error instanceof Error && error.name === 'AbortError') {
+    return { message: 'Генерация остановлена.', issues: [] };
+  }
+  return {
+    message: error instanceof Error ? error.message : 'Неизвестная ошибка генерации.',
+    issues: [],
+  };
+}
+
 type Parsed<T> =
   | { ok: true; value: T; warnings: string[] }
   | { ok: false; issues: ValidationIssue[] };
