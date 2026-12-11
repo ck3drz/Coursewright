@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { demoBlueprint } from '../data/demo';
-import type { ChatFn, ChatMessage } from './openrouter';
+import { OpenRouterError, type ChatFn, type ChatMessage } from './openrouter';
 import {
   AiGenerationError,
   applyLessonPatchToBlueprint,
@@ -52,6 +52,25 @@ describe('generateSkeleton', () => {
     expect(calls).toHaveLength(2);
     expect(calls[1].some((message) => message.content.includes('не прошёл проверку'))).toBe(true);
     expect(calls[1].some((message) => message.content.includes('modules'))).toBe(true);
+  });
+
+  it('повторяет запрос после лимита провайдера', async () => {
+    let calls = 0;
+    const delays: number[] = [];
+    const chat: ChatFn = async () => {
+      calls += 1;
+      if (calls === 1) throw new OpenRouterError(429, 'Provider returned error', 0);
+      return { content: JSON.stringify(demoBlueprint) };
+    };
+
+    const result = await generateSkeleton(chat, { topic: 'Python' }, {
+      model: 'test/model',
+      onRetry: ({ delayMs }) => delays.push(delayMs),
+    });
+
+    expect(result.attempts).toBe(1);
+    expect(calls).toBe(2);
+    expect(delays).toEqual([0]);
   });
 
   it('падает после исчерпания попыток и сохраняет ошибки', async () => {

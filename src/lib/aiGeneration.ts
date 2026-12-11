@@ -1,5 +1,5 @@
 import type { CourseBlueprint, Lesson } from '../types';
-import type { ChatFn, ChatMessage } from './openrouter';
+import { OpenRouterError, type ChatFn, type ChatMessage } from './openrouter';
 import type { LessonPatch } from './lessonMaterial';
 import { buildLessonPrompt, parseLessonMaterial } from './lessonMaterial';
 import { buildSkeletonPrompt, type SkeletonPromptInput } from './prompt';
@@ -9,6 +9,7 @@ export interface AiGenerationOptions {
   model: string;
   signal?: AbortSignal;
   maxAttempts?: number;
+  onRetry?: (info: { delayMs: number; error: OpenRouterError }) => void;
 }
 
 export interface SkeletonGenerationResult {
@@ -60,6 +61,57 @@ function repairMessage(issues: ValidationIssue[]): string {
 ${issueText(issues)}`;
 }
 
+function abortError(): Error {
+  const error = new Error('Генерация остановлена.');
+  error.name = 'AbortError';
+  return error;
+}
+
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(abortError());
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+
+    function onAbort() {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+      reject(abortError());
+    }
+
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+async function chatWithRetry(
+  chat: ChatFn,
+  request: Parameters<ChatFn>[0],
+  options: AiGenerationOptions,
+) {
+  let retried = false;
+
+  for (;;) {
+    try {
+      return await chat(request);
+    } catch (error) {
+      const retryable =
+        error instanceof OpenRouterError && (error.status === 429 || error.status >= 500);
+      if (retried || !retryable) throw error;
+
+      const delayMs = Math.min(Math.max((error.retryAfter ?? 4) * 1000, 0), 15_000);
+      options.onRetry?.({ delayMs, error });
+      await sleep(delayMs, options.signal);
+      retried = true;
+    }
+  }
+}
+
 async function requestWithRepair<T>(
   chat: ChatFn,
   options: AiGenerationOptions,
@@ -74,13 +126,17 @@ async function requestWithRepair<T>(
   let lastRaw = '';
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-    const response = await chat({
-      model: options.model,
-      messages: current,
-      signal: options.signal,
-      temperature: 0.4,
-      maxTokens,
-    });
+    const response = await chatWithRetry(
+      chat,
+      {
+        model: options.model,
+        messages: current,
+        signal: options.signal,
+        temperature: 0.4,
+        maxTokens,
+      },
+      options,
+    );
 
     lastRaw = response.content;
     const parsed = parse(response.content);

@@ -31,12 +31,21 @@ export type ChatFn = (options: ChatOptions) => Promise<ChatResult>;
 export class OpenRouterError extends Error {
   readonly status: number;
   readonly retryAfter: number | null;
+  readonly provider: string | null;
+  readonly code: string | null;
 
-  constructor(status: number, message: string, retryAfter: number | null = null) {
+  constructor(
+    status: number,
+    message: string,
+    retryAfter: number | null = null,
+    details: { provider?: string | null; code?: string | null } = {},
+  ) {
     super(message);
     this.name = 'OpenRouterError';
     this.status = status;
     this.retryAfter = retryAfter;
+    this.provider = details.provider ?? null;
+    this.code = details.code ?? null;
   }
 }
 
@@ -49,20 +58,32 @@ function retryAfterSeconds(response: Response): number | null {
 
 async function responseError(response: Response): Promise<OpenRouterError> {
   let detail = '';
+  let provider: string | null = null;
+  let code: string | null = null;
+
   try {
     const text = await response.text();
     try {
       const parsed: unknown = JSON.parse(text);
-      if (
-        typeof parsed === 'object' &&
-        parsed !== null &&
-        'error' in parsed &&
-        typeof parsed.error === 'object' &&
-        parsed.error !== null &&
-        'message' in parsed.error &&
-        typeof parsed.error.message === 'string'
-      ) {
-        detail = parsed.error.message;
+      if (typeof parsed === 'object' && parsed !== null) {
+        const root = parsed as Record<string, unknown>;
+        const error = root.error;
+        if (typeof error === 'object' && error !== null) {
+          const record = error as Record<string, unknown>;
+          if (typeof record.message === 'string') detail = record.message;
+          if (typeof record.code === 'string' || typeof record.code === 'number') {
+            code = String(record.code);
+          }
+
+          const metadata = record.metadata;
+          if (typeof metadata === 'object' && metadata !== null) {
+            const meta = metadata as Record<string, unknown>;
+            if (typeof meta.provider_name === 'string') provider = meta.provider_name;
+            if (!provider && typeof meta.provider === 'string') provider = meta.provider;
+          }
+        }
+        if (!provider && typeof root.provider === 'string') provider = root.provider;
+        if (!detail) detail = text;
       } else {
         detail = text;
       }
@@ -74,7 +95,10 @@ async function responseError(response: Response): Promise<OpenRouterError> {
   }
 
   const message = detail.trim() || `OpenRouter вернул HTTP ${response.status}.`;
-  return new OpenRouterError(response.status, message, retryAfterSeconds(response));
+  return new OpenRouterError(response.status, message, retryAfterSeconds(response), {
+    provider,
+    code,
+  });
 }
 
 function contentFromResponse(value: unknown): string {

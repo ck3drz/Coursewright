@@ -40,7 +40,17 @@ describe('openRouterChat', () => {
 
   it('превращает HTTP-ошибку в OpenRouterError с Retry-After', async () => {
     const fetchImpl = vi.fn(async () =>
-      jsonResponse({ error: { message: 'Rate limit exceeded' } }, 429, { 'Retry-After': '7' }),
+      jsonResponse(
+        {
+          error: {
+            message: 'Provider returned error',
+            code: 429,
+            metadata: { provider_name: 'Google' },
+          },
+        },
+        429,
+        { 'Retry-After': '7' },
+      ),
     );
 
     await expect(
@@ -53,7 +63,9 @@ describe('openRouterChat', () => {
       name: 'OpenRouterError',
       status: 429,
       retryAfter: 7,
-      message: 'Rate limit exceeded',
+      provider: 'Google',
+      code: '429',
+      message: 'Provider returned error',
     });
   });
 

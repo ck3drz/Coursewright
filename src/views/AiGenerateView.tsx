@@ -65,16 +65,18 @@ function minutesCount(blueprint: CourseBlueprint): number {
 }
 
 function errorHint(error: OpenRouterError): string {
+  const provider = error.provider ? ` (${error.provider})` : '';
   if (error.status === 401) return 'Ключ не принят. Проверьте его в OpenRouter.';
   if (error.status === 402) return 'На аккаунте OpenRouter закончились средства.';
   if (error.status === 429) {
-    return error.retryAfter
-      ? `Лимит запросов. Повторите примерно через ${error.retryAfter} с.`
-      : 'Лимит запросов. Подождите немного и попробуйте снова.';
+    const wait = error.retryAfter
+      ? `Повторите примерно через ${error.retryAfter} с.`
+      : 'Подождите 1–5 минут.';
+    return `Лимит запросов${provider}. ${wait} Можно выбрать другую бесплатную модель.`;
   }
   if (error.status === 404) return 'Модель не найдена. Проверьте её ID в каталоге OpenRouter.';
   if (error.status === 0) return '';
-  return `OpenRouter вернул ошибку ${error.status}.`;
+  return `OpenRouter вернул ошибку ${error.status}${provider}.`;
 }
 
 function describeError(error: unknown): { message: string; issues: ValidationIssue[] } {
@@ -82,7 +84,8 @@ function describeError(error: unknown): { message: string; issues: ValidationIss
     return { message: error.message, issues: error.issues };
   }
   if (error instanceof OpenRouterError) {
-    return { message: `${errorHint(error)} ${error.message}`.trim(), issues: [] };
+    const detail = error.status === 429 ? '' : error.message;
+    return { message: `${errorHint(error)} ${detail}`.trim(), issues: [] };
   }
   if (error instanceof Error && error.name === 'AbortError') {
     return { message: 'Генерация остановлена.', issues: [] };
@@ -122,6 +125,15 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
     saveAiSettings(next);
   }
 
+  function retryNotice({ delayMs }: { delayMs: number }) {
+    const seconds = Math.ceil(delayMs / 1000);
+    setMessage(
+      seconds > 0
+        ? `Модель ограничила запросы. Повторяю через ${seconds} с…`
+        : 'Модель ограничила запросы. Повторяю…',
+    );
+  }
+
   async function handleSkeleton() {
     if (isBusy) return;
     if (!topic.trim()) {
@@ -153,7 +165,7 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
       const result = await generateSkeleton(
         chat,
         { topic, audience, duration, hoursPerWeek },
-        { model: settings.model, signal: controller.signal },
+        { model: settings.model, signal: controller.signal, onRetry: retryNotice },
       );
       setBlueprint(result.blueprint);
       setWarnings(result.warnings);
@@ -212,7 +224,7 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
             current,
             item.moduleIndex,
             item.lessonIndex,
-            { model: settings.model, signal: controller.signal },
+            { model: settings.model, signal: controller.signal, onRetry: retryNotice },
           );
           current = applyLessonPatchToBlueprint(
             current,
@@ -294,7 +306,7 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
         blueprint,
         item.moduleIndex,
         item.lessonIndex,
-        { model: settings.model, signal: controller.signal },
+        { model: settings.model, signal: controller.signal, onRetry: retryNotice },
       );
       const next = applyLessonPatchToBlueprint(
         blueprint,
@@ -438,7 +450,8 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
                 ))}
               </datalist>
               <p className="mt-1 text-[11px] leading-relaxed text-muted">
-                ID бесплатных моделей меняются. Актуальный список — в каталоге OpenRouter.
+                ID бесплатных моделей меняются. Ошибка «Provider returned error» означает, что
+                upstream-провайдер ограничил запросы: подождите или выберите другую модель.
               </p>
             </label>
 
