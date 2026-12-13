@@ -3,6 +3,8 @@ import type { AppState, Course, CourseBlueprint, Route } from './types';
 import { createCourse, emptyProgress, loadState, saveState, touchCourse } from './lib/store';
 import type { LessonPatch } from './lib/lessonMaterial';
 import { scheduleKey } from './lib/schedule';
+import { AUTH_ERROR_KEY, describeAuthError, readAuthError } from './lib/auth';
+import { useAuth } from './lib/useAuth';
 import { createDemoCourse, DEMO_COURSE_ID } from './data/demo';
 import { Header } from './components/Header';
 import { CourseSidebar } from './components/CourseSidebar';
@@ -15,6 +17,8 @@ import { AiGenerateView } from './views/AiGenerateView';
 import { CourseView } from './views/CourseView';
 import { LessonView } from './views/LessonView';
 import { FormatView } from './views/FormatView';
+import { LoginView } from './views/LoginView';
+import { AccountView } from './views/AccountView';
 
 function parseHash(hash: string): Route {
   const path = hash.replace(/^#/, '') || '/';
@@ -25,6 +29,8 @@ function parseHash(hash: string): Route {
   if (path === '/welcome') return { name: 'welcome' };
   if (path === '/about') return { name: 'about' };
   if (path === '/demo') return { name: 'demo' };
+  if (path === '/login') return { name: 'login' };
+  if (path === '/account') return { name: 'account' };
   const match = /^\/course\/([\w-]+)$/.exec(path);
   if (match) return { name: 'course', id: match[1] };
   const lessonMatch = /^\/course\/([\w-]+)\/lesson\/(\d+)\/(\d+)$/.exec(path);
@@ -64,7 +70,19 @@ function NotFoundView({ message }: { message?: string }) {
 
 export default function App() {
   const [state, setState] = useState<AppState>(() => loadState());
-  const [route, setRoute] = useState<Route>(() => parseHash(window.location.hash));
+  const [route, setRoute] = useState<Route>(() => {
+    const authError = readAuthError(window.location.search);
+    if (authError) {
+      try {
+        window.sessionStorage.setItem(AUTH_ERROR_KEY, describeAuthError(authError));
+      } catch {
+        // Приватный режим может запретить sessionStorage — покажем вход без текста ошибки.
+      }
+      return { name: 'login' };
+    }
+    return parseHash(window.location.hash);
+  });
+  const auth = useAuth();
 
   useEffect(() => {
     const onHashChange = () => setRoute(parseHash(window.location.hash));
@@ -325,11 +343,11 @@ export default function App() {
         <>
           <CourseSidebar courseTitle={courseWorkspace.title} />
           <div className="lg:hidden">
-            <Header route={route} />
+            <Header route={route} user={auth.user} authEnabled={auth.configured} />
           </div>
         </>
       ) : (
-        <Header route={route} />
+        <Header route={route} user={auth.user} authEnabled={auth.configured} />
       )}
 
       <main className="flex-1">
@@ -358,6 +376,14 @@ export default function App() {
         {route.name === 'ai' && <AiGenerateView onImport={handleImport} />}
 
         {route.name === 'format' && <FormatView />}
+
+        {route.name === 'login' && (
+          <LoginView user={auth.user} configured={auth.configured} />
+        )}
+
+        {route.name === 'account' && (
+          <AccountView user={auth.user} configured={auth.configured} />
+        )}
 
         {route.name === 'course' &&
           (activeCourse ? (

@@ -52,6 +52,9 @@ if (!/connect-src[^;]*https:\/\/openrouter\.ai/.test(csp)) {
 if (!csp.includes("img-src 'self' data:")) {
   fail("CSP должен содержать img-src 'self' data:.");
 }
+if (!/connect-src[^;]*https:\/\/\*\.supabase\.co/.test(csp)) {
+  fail('CSP не разрешает connect-src https://*.supabase.co — вход и синхронизация сломаются.');
+}
 
 const sourceHtml = read('index.html');
 if (sourceHtml.includes('Content-Security-Policy')) {
@@ -117,4 +120,4 @@ for (const name of metaDirectives.keys()) {
   }
 }
 
-console.log('[hosting] CSP согласован: заголовки, meta и OpenRouter на месте.');
+console.log('[hosting] CSP согласован: заголовки, meta, OpenRouter и Supabase на месте.');

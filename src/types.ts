@@ -96,6 +96,8 @@ export type Route =
   | { name: 'ai' }
   | { name: 'format' }
   | { name: 'demo' }
+  | { name: 'login' }
+  | { name: 'account' }
   | { name: 'course'; id: string }
   | { name: 'lesson'; courseId: string; moduleIndex: number; lessonIndex: number }
   | { name: 'notFound' };

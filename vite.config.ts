@@ -15,7 +15,7 @@ const BUILD_CSP = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
   "font-src 'self'",
-  "connect-src 'self' https://openrouter.ai",
+  "connect-src 'self' https://openrouter.ai https://*.supabase.co",
   "form-action 'self'",
 ].join('; ');
 
