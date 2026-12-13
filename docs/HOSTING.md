@@ -123,6 +123,9 @@ server {
 4. Локально: скопируйте `.env.example` в `.env.local` и заполните обе переменные. `.env.local` в `.gitignore`.
 5. **Authentication → URL Configuration**: в `Redirect URLs` добавьте адреса возврата — `http://localhost:5173/` и `https://<user>.github.io/Coursewright/` (со слэшем на конце, без `#`). В `Site URL` укажите основной адрес.
 6. **Authentication → Providers**: включите Email (magic link). Для Google: создайте OAuth-клиент в Google Cloud, redirect URI `https://<project>.supabase.co/auth/v1/callback`, затем включите провайдер в Supabase и вставьте Client ID/Secret.
+   - **Почта по умолчанию не для продакшена.** Встроенный SMTP Supabase отправляет письма только на адреса участников организации и не больше 2 писем в час. Для реальных пользователей настройте свой SMTP (Resend, Brevo, Postmark, SES) в **Authentication → Emails → SMTP Settings**; после этого лимит станет 30 писем в час (и его можно поднять).
+   - **Ссылку из письма открывайте в том же браузере**, где запрашивали вход: PKCE-проверка хранится в `localStorage`, в другом браузере вернётся ошибка обмена кода. Сама ссылка одноразовая и живёт час.
+   - В Google Cloud в режиме **Testing** войти могут только добавленные test users; чтобы пустить всех, опубликуйте приложение (для scopes `openid`, `email`, `profile` проверка не требуется).
 7. Для GitHub Pages добавьте `VITE_SUPABASE_URL` и `VITE_SUPABASE_ANON_KEY` в **Settings → Secrets and variables → Actions → New repository secret**: `deploy-pages.yml` передаёт их в сборку. На Netlify, Vercel и Cloudflare Pages те же две переменные задаются в настройках проекта (это переменные сборки, а не секреты сервера).
 
 Проверка: `pnpm dev`, открыть `#/account` → «Войти» → ввести почту → перейти по ссылке из письма. Адрес вернётся на `http://localhost:5173/` с `?code=...`, SDK обменяет его на сессию и очистит query.
