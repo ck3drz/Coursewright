@@ -1,4 +1,4 @@
-import type { AppState, Course, CourseBlueprint, CourseProgress, CustomBlock, QuizResult } from '../types';
+import type { AppState, Course, CourseBlueprint, CourseProgress, CustomBlock, Quiz, QuizResult } from '../types';
 
 const STORAGE_KEY = 'coursewright/state/v1';
 
@@ -80,6 +80,29 @@ function normalizeProgress(value: unknown): CourseProgress {
   return progress;
 }
 
+function normalizeQuiz(value: unknown): Quiz | undefined {
+  if (!isRecord(value) || typeof value.pass_score !== 'number') return undefined;
+  if (!Array.isArray(value.questions)) return undefined;
+  const questions = value.questions.filter(
+    (question): question is Quiz['questions'][number] =>
+      isRecord(question) &&
+      typeof question.prompt === 'string' &&
+      Array.isArray(question.options) &&
+      question.options.every((option) => typeof option === 'string') &&
+      typeof question.correct === 'number',
+  );
+  if (questions.length === 0) return undefined;
+  return {
+    pass_score: value.pass_score,
+    questions: questions.map((question) => ({
+      prompt: question.prompt,
+      options: question.options,
+      correct: question.correct,
+      explanation: typeof question.explanation === 'string' ? question.explanation : undefined,
+    })),
+  };
+}
+
 function normalizeCourse(value: unknown): Course | null {
   if (!isRecord(value)) return null;
   if (typeof value.id !== 'string' || !value.id) return null;
@@ -117,6 +140,7 @@ function normalizeCourse(value: unknown): Course | null {
         type: lesson.type,
         estimated_minutes: lesson.estimated_minutes,
         content: typeof lesson.content === 'string' ? lesson.content : '',
+        ...(normalizeQuiz(lesson.quiz) ? { quiz: normalizeQuiz(lesson.quiz) } : {}),
         resources: Array.isArray(lesson.resources)
           ? lesson.resources.filter(
               (resource): resource is { title: string; url: string } =>

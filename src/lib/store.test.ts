@@ -71,4 +71,18 @@ describe('store', () => {
     });
     expect(loadState(memoryStorage(broken)).courses).toHaveLength(0);
   });
+  it('сохраняет тест урока после перезагрузки', () => {
+    const storage = memoryStorage();
+    const course = createCourse(demoBlueprint, 'import');
+    const quizLesson = course.modules.flatMap((m) => m.lessons).find((l) => l.quiz);
+    expect(quizLesson?.quiz?.questions.length).toBeGreaterThan(0);
+    saveState(
+      { courses: [course], schedule: {}, progress: { [course.id]: emptyProgress() } },
+      storage,
+    );
+    const loaded = loadState(storage);
+    const reloaded = loaded.courses[0].modules.flatMap((m) => m.lessons).find((l) => l.quiz);
+    expect(reloaded?.quiz?.questions.length).toBe(quizLesson?.quiz?.questions.length);
+    expect(reloaded?.quiz?.pass_score).toBe(quizLesson?.quiz?.pass_score);
+  });
 });
