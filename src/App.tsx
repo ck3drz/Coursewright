@@ -12,6 +12,7 @@ import { Footer } from './components/Footer';
 import { AboutView } from './views/AboutView';
 import { LandingView } from './views/LandingView';
 import { DashboardView } from './views/DashboardView';
+import { ScheduleView } from './views/ScheduleView';
 import { ImportView } from './views/ImportView';
 import { AiGenerateView } from './views/AiGenerateView';
 import { CourseView } from './views/CourseView';
@@ -26,6 +27,7 @@ function parseHash(hash: string): Route {
   if (path === '/import') return { name: 'import' };
   if (path === '/ai') return { name: 'ai' };
   if (path === '/format') return { name: 'format' };
+  if (path === '/schedule') return { name: 'schedule' };
   if (path === '/welcome') return { name: 'welcome' };
   if (path === '/about') return { name: 'about' };
   if (path === '/demo') return { name: 'demo' };
@@ -53,14 +55,14 @@ function navigate(path: string): void {
 function NotFoundView({ message }: { message?: string }) {
   return (
     <div className="mx-auto max-w-xl px-5 py-24 text-center">
-      <p className="font-display text-6xl text-clay">404</p>
+      <p className="font-display text-6xl text-accent">404</p>
       <h1 className="mt-4 font-display text-3xl tracking-tight">Страница не нашлась</h1>
       <p className="mt-3 text-sm leading-relaxed text-muted">
         {message ?? 'Возможно, ссылка устарела или курс был удалён.'}
       </p>
       <a
         href="#/"
-        className="mt-6 inline-flex rounded-full bg-accent px-5 py-2.5 text-sm font-medium text-white transition hover:bg-accent-strong"
+        className="mt-6 inline-flex rounded-lg bg-accent px-5 py-2.5 text-sm font-medium text-white transition hover:bg-accent-strong"
       >
         На главную
       </a>
@@ -358,12 +360,19 @@ export default function App() {
             <DashboardView
               courses={state.courses}
               progress={state.progress}
-              schedule={state.schedule}
               onDelete={handleDelete}
-              onMoveLesson={handleMoveLesson}
-              onResetLesson={handleResetLesson}
             />
           ))}
+
+        {route.name === 'schedule' && (
+          <ScheduleView
+            courses={state.courses}
+            progress={state.progress}
+            schedule={state.schedule}
+            onMoveLesson={handleMoveLesson}
+            onResetLesson={handleResetLesson}
+          />
+        )}
 
         {route.name === 'welcome' && (
           <LandingView onOpenDemo={handleOpenDemo} hasCourses={state.courses.length > 0} />

@@ -81,8 +81,8 @@ export function CourseView({
       </div>
 
       <header className="mt-5">
-        <div className="flex flex-wrap items-center gap-2 text-[10px] uppercase tracking-[0.16em] text-muted">
-          <span className="rounded-full border border-line px-2.5 py-1">
+        <div className="flex flex-wrap items-center gap-2 text-[10px] text-muted">
+          <span className="rounded-lg border border-line px-2.5 py-1">
             {course.source === 'demo' ? 'Демо-курс' : 'Импортированный курс'}
           </span>
           <span>Course Blueprint v1</span>
@@ -104,10 +104,10 @@ export function CourseView({
           </span>
         </div>
 
-        <div className="mt-5 flex items-center gap-4 rounded-2xl border border-line bg-surface p-4 xl:hidden">
+        <div className="mt-5 flex items-center gap-4 rounded-xl border border-line bg-surface p-4 xl:hidden">
           <ProgressRing percent={stats.percent} size={64} stroke={5} />
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] uppercase tracking-[0.16em] text-muted">Следующий шаг</p>
+            <p className="text-[10px] text-muted">Следующий шаг</p>
             <p className="truncate text-sm font-medium">
               {next ? next.lesson.title : 'Курс пройден целиком'}
             </p>
@@ -140,7 +140,7 @@ export function CourseView({
               >
                 <div className="flex items-baseline justify-between gap-4">
                   <div>
-                    <p className="text-[10px] uppercase tracking-[0.18em] text-muted">
+                    <p className="text-[10px] text-muted">
                       Модуль {moduleIndex + 1}
                     </p>
                     <h2 className="mt-1 font-display text-2xl leading-tight tracking-tight">
@@ -218,7 +218,7 @@ export function CourseView({
             <section className="mt-12 border-t border-line pt-8">
               <div className="flex items-end justify-between gap-3">
                 <div>
-                  <p className="text-[10px] uppercase tracking-[0.18em] text-muted">Добавлено вами</p>
+                  <p className="text-[10px] text-muted">Добавлено вами</p>
                   <h2 className="mt-1 font-display text-2xl tracking-tight">Мои блоки</h2>
                 </div>
                 <button
@@ -234,7 +234,7 @@ export function CourseView({
                 {blocks.map((block) => (
                   <article
                     key={block.id}
-                    className="rounded-2xl border border-line bg-surface p-4 sm:p-5"
+                    className="rounded-xl border border-line bg-surface p-4 sm:p-5"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <h3 className="font-display text-lg leading-snug">{block.title}</h3>
@@ -242,7 +242,7 @@ export function CourseView({
                         type="button"
                         onClick={() => onDeleteBlock(block.id)}
                         aria-label={`Удалить блок «${block.title}»`}
-                        className="rounded-full p-1.5 text-muted/70 transition hover:bg-clay/10 hover:text-clay"
+                        className="rounded-full p-1.5 text-muted/70 transition hover:bg-danger/10 hover:text-danger"
                       >
                         <TrashIcon className="h-4 w-4" />
                       </button>
@@ -258,7 +258,7 @@ export function CourseView({
         </div>
 
         <aside className="space-y-4 xl:sticky xl:top-6">
-          <div className="rounded-2xl border border-line bg-surface p-5">
+          <div className="rounded-xl border border-line bg-surface p-5">
             <div className="flex items-center gap-4">
               <ProgressRing percent={stats.percent} size={88} stroke={6} />
               <div className="text-xs leading-relaxed text-muted">
@@ -272,7 +272,7 @@ export function CourseView({
 
             {next ? (
               <div className="mt-4 rounded-xl border border-line/70 bg-paper/60 p-3">
-                <p className="text-[10px] uppercase tracking-[0.16em] text-muted">Следующий шаг</p>
+                <p className="text-[10px] text-muted">Следующий шаг</p>
                 <p className="mt-1.5 text-sm font-medium leading-snug">{next.lesson.title}</p>
                 <p className="mt-1 text-[11px] text-muted">
                   {TYPE_LABEL[next.lesson.type]} · {formatMinutes(next.lesson.estimated_minutes)}
@@ -291,8 +291,8 @@ export function CourseView({
             )}
           </div>
 
-          <nav className="rounded-2xl border border-line bg-surface p-5" aria-label="Модули курса">
-            <p className="text-[10px] uppercase tracking-[0.16em] text-muted">Модули</p>
+          <nav className="rounded-xl border border-line bg-surface p-5" aria-label="Модули курса">
+            <p className="text-[10px] text-muted">Модули</p>
             <ol className="mt-3 space-y-2">
               {course.modules.map((module, moduleIndex) => {
                 const moduleProgress = moduleStats(course, moduleIndex, progress);
@@ -325,8 +325,8 @@ export function CourseView({
             </ol>
           </nav>
 
-          <div className="rounded-2xl border border-line bg-surface p-5">
-            <p className="text-[10px] uppercase tracking-[0.16em] text-muted">Экспорт</p>
+          <div className="rounded-xl border border-line bg-surface p-5">
+            <p className="text-[10px] text-muted">Экспорт</p>
             <div className="mt-3 space-y-2">
               <button
                 type="button"

@@ -67,7 +67,7 @@ export function LessonView({
       </div>
 
       <header className="mt-7 max-w-3xl">
-        <p className="text-[10px] uppercase tracking-[0.18em] text-muted">
+        <p className="text-[10px] text-muted">
           Модуль {moduleIndex + 1} · {module.title}
         </p>
         <h1 className="mt-2 break-words font-display text-[2.1rem] leading-[1.08] tracking-tight sm:text-4xl">
@@ -105,12 +105,12 @@ export function LessonView({
       <div className="mt-8 grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_17rem]">
         <div className="min-w-0">
           {lesson.content.trim() && (
-            <article className="rounded-2xl border border-line bg-surface p-5 sm:p-7">
+            <article className="rounded-xl border border-line bg-surface p-5 sm:p-7">
               <Markdown source={lesson.content} />
 
               {lesson.resources.length > 0 && (
                 <div className="mt-6 border-t border-line pt-5">
-                  <p className="text-[11px] uppercase tracking-[0.16em] text-muted">
+                  <p className="text-[11px] text-muted">
                     Материалы для углубления
                   </p>
                   <ul className="mt-2 flex flex-wrap gap-2">
@@ -150,15 +150,15 @@ export function LessonView({
           )}
 
           {lesson.type === 'quiz' && !lesson.quiz && (
-            <div className="mt-4 rounded-2xl border border-dashed border-line bg-surface/60 p-4 text-sm leading-relaxed text-muted">
+            <div className="mt-4 rounded-xl border border-dashed border-line bg-surface/60 p-4 text-sm leading-relaxed text-muted">
               В этом уроке-тесте пока нет вопросов. Добавьте поле <code className="rounded bg-paper px-1 py-0.5 font-mono text-[12px]">quiz</code> в JSON курса.
             </div>
           )}
 
-          <section className="mt-4 rounded-2xl border border-line bg-surface p-5">
+          <section className="mt-4 rounded-xl border border-line bg-surface p-5">
             <label
               htmlFor="lesson-note"
-              className="text-[11px] uppercase tracking-[0.16em] text-muted"
+              className="text-[11px] text-muted"
             >
               Заметка к уроку
             </label>
@@ -177,9 +177,9 @@ export function LessonView({
             {previous ? (
               <a
                 href={lessonHref(course.id, previous.moduleIndex, previous.lessonIndex)}
-                className="group rounded-2xl border border-line bg-surface p-4 transition hover:border-accent/40 hover:bg-accent-soft/30"
+                className="group rounded-xl border border-line bg-surface p-4 transition hover:border-accent/40 hover:bg-accent-soft/30"
               >
-                <span className="text-[10px] uppercase tracking-[0.16em] text-muted">
+                <span className="text-[10px] text-muted">
                   ← Предыдущий
                 </span>
                 <span className="mt-1 block text-sm font-medium leading-snug">
@@ -194,9 +194,9 @@ export function LessonView({
             {next ? (
               <a
                 href={lessonHref(course.id, next.moduleIndex, next.lessonIndex)}
-                className="group rounded-2xl border border-line bg-surface p-4 text-right transition hover:border-accent/40 hover:bg-accent-soft/30 sm:col-start-2"
+                className="group rounded-xl border border-line bg-surface p-4 text-right transition hover:border-accent/40 hover:bg-accent-soft/30 sm:col-start-2"
               >
-                <span className="text-[10px] uppercase tracking-[0.16em] text-muted">
+                <span className="text-[10px] text-muted">
                   Следующий →
                 </span>
                 <span className="mt-1 block text-sm font-medium leading-snug">
@@ -207,9 +207,9 @@ export function LessonView({
             ) : (
               <a
                 href={backHref}
-                className="rounded-2xl border border-accent/25 bg-accent-soft/40 p-4 text-right transition hover:bg-accent-soft/60 sm:col-start-2"
+                className="rounded-xl border border-accent/25 bg-accent-soft/40 p-4 text-right transition hover:bg-accent-soft/60 sm:col-start-2"
               >
-                <span className="text-[10px] uppercase tracking-[0.16em] text-accent">
+                <span className="text-[10px] text-accent">
                   Это последний урок
                 </span>
                 <span className="mt-1 inline-flex items-center gap-1.5 text-sm font-medium text-accent">
@@ -222,7 +222,7 @@ export function LessonView({
         </div>
 
         <aside className="space-y-4 xl:sticky xl:top-6">
-          <div className="rounded-2xl border border-line bg-surface p-5">
+          <div className="rounded-xl border border-line bg-surface p-5">
             <div className="flex items-center gap-4">
               <ProgressRing percent={stats.percent} size={80} stroke={6} />
               <div className="text-xs leading-relaxed text-muted">
@@ -242,8 +242,8 @@ export function LessonView({
             </a>
           </div>
 
-          <div className="rounded-2xl border border-line bg-surface p-5">
-            <p className="text-[10px] uppercase tracking-[0.16em] text-muted">Дальше в курсе</p>
+          <div className="rounded-xl border border-line bg-surface p-5">
+            <p className="text-[10px] text-muted">Дальше в курсе</p>
             {next ? (
               <a
                 href={lessonHref(course.id, next.moduleIndex, next.lessonIndex)}

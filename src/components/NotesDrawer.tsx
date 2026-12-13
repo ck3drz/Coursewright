@@ -61,7 +61,7 @@ export function NotesDrawer({
     >
       <div
         onClick={onClose}
-        className={`absolute inset-0 bg-ink/30 backdrop-blur-[1px] transition-opacity duration-300 ${
+        className={`absolute inset-0 bg-ink/30 transition-opacity duration-300 ${
           open ? 'opacity-100' : 'opacity-0'
         }`}
       />
@@ -70,13 +70,13 @@ export function NotesDrawer({
         role="dialog"
         aria-modal="true"
         aria-label="Заметки и мои блоки"
-        className={`absolute right-0 top-0 flex h-full w-full max-w-md flex-col border-l border-line bg-paper shadow-[-24px_0_70px_-40px_rgba(30,31,23,0.6)] transition-transform duration-300 ease-out ${
+        className={`absolute right-0 top-0 flex h-full w-full max-w-md flex-col border-l border-line bg-paper transition-transform duration-300 ease-out ${
           open ? 'translate-x-0' : 'invisible translate-x-full'
         }`}
       >
         <header className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
           <div className="min-w-0">
-            <p className="text-[10px] uppercase tracking-[0.18em] text-muted">Мои материалы</p>
+            <p className="text-[10px] text-muted">Мои материалы</p>
             <h2 className="mt-1 font-display text-xl leading-tight">Заметки и блоки</h2>
             <p className="mt-0.5 truncate text-xs text-muted">{courseTitle}</p>
           </div>
@@ -94,7 +94,7 @@ export function NotesDrawer({
           <section>
             <label
               htmlFor="course-note"
-              className="flex items-center gap-2 text-[11px] uppercase tracking-[0.16em] text-muted"
+              className="flex items-center gap-2 text-[11px] text-muted"
             >
               <PencilIcon className="h-3.5 w-3.5" />
               Заметки к курсу
@@ -112,7 +112,7 @@ export function NotesDrawer({
 
           <section>
             <div className="flex items-center justify-between gap-3">
-              <h3 className="text-[11px] uppercase tracking-[0.16em] text-muted">Свои блоки</h3>
+              <h3 className="text-[11px] text-muted">Свои блоки</h3>
               <span className="text-[11px] text-muted">
                 {blocks.length > 0 ? `${blocks.length} шт.` : 'пока нет'}
               </span>
@@ -131,7 +131,7 @@ export function NotesDrawer({
                       <button
                         type="button"
                         onClick={() => onDeleteBlock(block.id)}
-                        className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-[11px] text-muted transition hover:border-clay/40 hover:text-clay"
+                        className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-[11px] text-muted transition hover:border-danger/40 hover:text-danger"
                       >
                         <TrashIcon className="h-3.5 w-3.5" />
                         Удалить блок

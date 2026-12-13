@@ -35,14 +35,14 @@ function SideLink({
 
 export function CourseSidebar({ courseTitle }: CourseSidebarProps) {
   return (
-    <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col overflow-y-auto border-r border-line bg-paper/95 px-5 py-6 backdrop-blur-md lg:flex">
+    <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col overflow-y-auto border-r border-line bg-paper/95 px-5 py-6 lg:flex">
       <a href="#/" className="flex items-center gap-3" aria-label="Coursewright — на главную">
         <Logo className="h-8 w-8" />
         <span className="font-display text-[1.2rem] leading-none tracking-tight text-ink">
           Coursewright
         </span>
       </a>
-      <p className="mt-2 text-[10px] uppercase tracking-[0.2em] text-muted">Личный курс</p>
+      <p className="mt-2 text-[10px] text-muted">Личный курс</p>
 
       <nav className="mt-8 space-y-1" aria-label="Основная навигация">
         <SideLink href="#/" active icon={<BookIcon className="h-4 w-4" />}>
@@ -57,7 +57,7 @@ export function CourseSidebar({ courseTitle }: CourseSidebarProps) {
       </nav>
 
       <div className="mt-8 border-t border-line pt-6">
-        <p className="text-[10px] uppercase tracking-[0.18em] text-muted">Открыт курс</p>
+        <p className="text-[10px] text-muted">Открыт курс</p>
         <p className="mt-2 line-clamp-4 font-display text-[1.05rem] leading-snug text-ink">
           {courseTitle}
         </p>
@@ -66,7 +66,7 @@ export function CourseSidebar({ courseTitle }: CourseSidebarProps) {
       <div className="mt-auto space-y-2 pt-8">
         <a
           href="#/import"
-          className="flex items-center justify-center gap-2 rounded-full bg-accent px-4 py-2.5 text-sm font-medium text-white transition hover:bg-accent-strong"
+          className="flex items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-white transition hover:bg-accent-strong"
         >
           <PlusIcon className="h-4 w-4" />
           Новый курс

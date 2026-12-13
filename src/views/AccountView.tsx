@@ -37,7 +37,7 @@ export function AccountView({ user, configured }: { user: AuthUser | null; confi
           <AuthSetupCard />
         </div>
       ) : !user ? (
-        <section className="mt-8 rounded-2xl border border-line bg-surface p-5 sm:p-6">
+        <section className="mt-8 rounded-xl border border-line bg-surface p-5 sm:p-6">
           <h2 className="font-display text-xl">Вы не вошли</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted">
             Вход нужен только для будущей синхронизации. Сейчас библиотека хранится в этом браузере
@@ -45,7 +45,7 @@ export function AccountView({ user, configured }: { user: AuthUser | null; confi
           </p>
           <a
             href="#/login"
-            className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-white transition hover:bg-accent-strong"
+            className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white transition hover:bg-accent-strong"
           >
             Войти
             <ArrowRightIcon className="h-3.5 w-3.5" />
@@ -53,8 +53,8 @@ export function AccountView({ user, configured }: { user: AuthUser | null; confi
         </section>
       ) : (
         <div className="mt-8 space-y-5">
-          <section className="rounded-2xl border border-accent/30 bg-accent-soft/30 p-5 sm:p-6">
-            <p className="text-[10px] uppercase tracking-[0.18em] text-accent">Вы вошли</p>
+          <section className="rounded-xl border border-accent/30 bg-accent-soft/30 p-5 sm:p-6">
+            <p className="text-[10px] text-accent">Вы вошли</p>
             <h2 className="mt-1 break-all font-display text-xl">{user.email || 'Без почты'}</h2>
             <dl className="mt-4 space-y-2 text-xs">
               <div className="flex flex-wrap gap-2">
@@ -64,7 +64,7 @@ export function AccountView({ user, configured }: { user: AuthUser | null; confi
             </dl>
           </section>
 
-          <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
+          <section className="rounded-xl border border-line bg-surface p-5 sm:p-6">
             <h2 className="font-display text-lg">Синхронизация</h2>
             <p className="mt-2 text-sm leading-relaxed text-muted">
               Вход уже работает, но курсы, прогресс и заметки пока остаются в браузере. Перенос
@@ -77,7 +77,7 @@ export function AccountView({ user, configured }: { user: AuthUser | null; confi
             </p>
           </section>
 
-          <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
+          <section className="rounded-xl border border-line bg-surface p-5 sm:p-6">
             <h2 className="font-display text-lg">Сессия</h2>
             <p className="mt-2 text-sm leading-relaxed text-muted">
               Сессия хранится в этом браузере. Выход завершает её, локальная библиотека остаётся на
@@ -86,7 +86,7 @@ export function AccountView({ user, configured }: { user: AuthUser | null; confi
             {error && (
               <p
                 role="alert"
-                className="mt-3 rounded-xl border border-clay/40 bg-clay/10 px-3.5 py-2.5 text-sm text-clay"
+                className="mt-3 rounded-xl border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-sm text-danger"
               >
                 {error}
               </p>
@@ -95,7 +95,7 @@ export function AccountView({ user, configured }: { user: AuthUser | null; confi
               type="button"
               onClick={handleSignOut}
               disabled={busy}
-              className="mt-4 rounded-full border border-clay/40 px-4 py-2 text-sm text-clay transition hover:bg-clay/10 disabled:cursor-not-allowed disabled:opacity-60"
+              className="mt-4 rounded-lg border border-danger/40 px-4 py-2 text-sm text-danger transition hover:bg-danger/10 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {busy ? 'Выходим…' : 'Выйти из аккаунта'}
             </button>

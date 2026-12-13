@@ -6,8 +6,8 @@ import { ArrowRightIcon } from './Icons';
  */
 export function AuthSetupCard() {
   return (
-    <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
-      <p className="text-[10px] uppercase tracking-[0.18em] text-muted">Необязательный режим</p>
+    <section className="rounded-xl border border-line bg-surface p-5 sm:p-6">
+      <p className="text-[10px] text-muted">Необязательный режим</p>
       <h2 className="mt-1 font-display text-xl">Аккаунты выключены</h2>
       <p className="mt-2 text-sm leading-relaxed text-muted">
         Coursewright работает и без входа: курсы, прогресс и заметки хранятся в этом браузере.

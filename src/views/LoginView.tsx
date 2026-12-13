@@ -72,8 +72,8 @@ export function LoginView({ user, configured }: { user: AuthUser | null; configu
         {!configured ? (
           <AuthSetupCard />
         ) : user ? (
-          <section className="rounded-2xl border border-accent/30 bg-accent-soft/30 p-5 sm:p-6">
-            <p className="text-[10px] uppercase tracking-[0.18em] text-accent">Вы вошли</p>
+          <section className="rounded-xl border border-accent/30 bg-accent-soft/30 p-5 sm:p-6">
+            <p className="text-[10px] text-accent">Вы вошли</p>
             <h2 className="mt-1 break-all font-display text-xl">{user.email || user.id}</h2>
             <p className="mt-2 text-sm leading-relaxed text-muted">
               Сессия сохранена в этом браузере. Управление аккаунтом — на отдельной странице.
@@ -81,7 +81,7 @@ export function LoginView({ user, configured }: { user: AuthUser | null; configu
             <div className="mt-4 flex flex-wrap gap-2">
               <a
                 href="#/account"
-                className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-white transition hover:bg-accent-strong"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white transition hover:bg-accent-strong"
               >
                 Аккаунт
                 <ArrowRightIcon className="h-3.5 w-3.5" />
@@ -93,17 +93,17 @@ export function LoginView({ user, configured }: { user: AuthUser | null; configu
                     setError(cause instanceof Error ? cause.message : String(cause)),
                   );
                 }}
-                className="rounded-full border border-line px-4 py-2 text-sm text-muted transition hover:border-clay/50 hover:text-clay"
+                className="rounded-lg border border-line px-4 py-2 text-sm text-muted transition hover:border-danger/50 hover:text-danger"
               >
                 Выйти
               </button>
             </div>
           </section>
         ) : (
-          <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
+          <section className="rounded-xl border border-line bg-surface p-5 sm:p-6">
             <form onSubmit={handleSubmit} className="space-y-3">
               <label className="block text-sm">
-                <span className="text-xs uppercase tracking-[0.14em] text-muted">Почта</span>
+                <span className="text-xs text-muted">Почта</span>
                 <input
                   type="email"
                   required
@@ -118,7 +118,7 @@ export function LoginView({ user, configured }: { user: AuthUser | null; configu
               <button
                 type="submit"
                 disabled={status === 'sending'}
-                className="w-full rounded-full bg-accent px-4 py-2.5 text-sm font-medium text-white transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-60"
+                className="w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-white transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {status === 'sending' ? 'Отправляем…' : 'Прислать ссылку для входа'}
               </button>
@@ -137,13 +137,13 @@ export function LoginView({ user, configured }: { user: AuthUser | null; configu
             {error && (
               <p
                 role="alert"
-                className="mt-3 rounded-xl border border-clay/40 bg-clay/10 px-3.5 py-2.5 text-sm text-clay"
+                className="mt-3 rounded-xl border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-sm text-danger"
               >
                 {error}
               </p>
             )}
 
-            <div className="my-4 flex items-center gap-3 text-[10px] uppercase tracking-[0.18em] text-muted">
+            <div className="my-4 flex items-center gap-3 text-[10px] text-muted">
               <span className="h-px flex-1 bg-line" />
               или
               <span className="h-px flex-1 bg-line" />
@@ -153,7 +153,7 @@ export function LoginView({ user, configured }: { user: AuthUser | null; configu
               type="button"
               onClick={handleGoogle}
               disabled={googleBusy}
-              className="w-full rounded-full border border-line bg-paper px-4 py-2.5 text-sm font-medium text-ink transition hover:border-accent/50 disabled:cursor-not-allowed disabled:opacity-60"
+              className="w-full rounded-lg border border-line bg-paper px-4 py-2.5 text-sm font-medium text-ink transition hover:border-accent/50 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {googleBusy ? 'Открываем Google…' : 'Войти через Google'}
             </button>
@@ -166,7 +166,7 @@ export function LoginView({ user, configured }: { user: AuthUser | null; configu
         )}
 
         <aside className="space-y-4">
-          <section className="rounded-2xl border border-line bg-surface p-5">
+          <section className="rounded-xl border border-line bg-surface p-5">
             <h2 className="font-display text-lg">Что будет дальше</h2>
             <ul className="mt-3 space-y-2 text-xs leading-relaxed text-muted">
               <li>Вход по ссылке из письма или через Google.</li>
@@ -176,7 +176,7 @@ export function LoginView({ user, configured }: { user: AuthUser | null; configu
             </ul>
           </section>
 
-          <section className="rounded-2xl border border-line bg-surface p-5">
+          <section className="rounded-xl border border-line bg-surface p-5">
             <h2 className="font-display text-lg">Приватность</h2>
             <p className="mt-2 text-xs leading-relaxed text-muted">
               На этом этапе в Supabase уходят только почта и служебные данные сессии. Заметки,

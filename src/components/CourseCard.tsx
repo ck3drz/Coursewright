@@ -15,19 +15,19 @@ export function CourseCard({ course, progress, onDelete }: CourseCardProps) {
   const completed = stats.total > 0 && stats.done === stats.total;
 
   return (
-    <article className="group relative flex flex-col rounded-2xl border border-line bg-surface p-5 transition duration-300 hover:-translate-y-0.5 hover:border-accent/30 hover:shadow-[0_18px_40px_-30px_rgba(30,31,23,0.45)]">
+    <article className="group relative flex flex-col rounded-xl border border-line bg-surface p-5 transition-colors hover:border-subtle">
       <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.16em] text-muted">
+        <span className="inline-flex items-center gap-1.5 text-xs text-muted">
           {course.source === 'demo' ? 'Демо-курс' : 'Импорт'}
           {completed && (
-            <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[9px] text-accent">пройден</span>
+            <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] text-accent">пройден</span>
           )}
         </span>
         <button
           type="button"
           onClick={onDelete}
           aria-label={`Удалить курс «${course.title}»`}
-          className="rounded-full p-1.5 text-muted/70 opacity-0 transition hover:bg-clay/10 hover:text-clay focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clay/40 group-hover:opacity-100"
+          className="rounded-md p-1.5 text-muted/70 opacity-0 transition hover:bg-danger/10 hover:text-danger focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/40 group-hover:opacity-100"
         >
           <TrashIcon className="h-4 w-4" />
         </button>
@@ -37,7 +37,7 @@ export function CourseCard({ course, progress, onDelete }: CourseCardProps) {
         href={`#/course/${course.id}`}
         className="mt-3 block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
       >
-        <h3 className="font-display text-[1.35rem] leading-tight tracking-tight text-ink">{course.title}</h3>
+        <h3 className="text-[17px] font-medium leading-snug tracking-tight text-ink">{course.title}</h3>
         {course.goal && (
           <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted">{course.goal}</p>
         )}

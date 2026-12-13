@@ -78,7 +78,7 @@ export function ImportPanel({ demoJson, onImport }: ImportPanelProps) {
     : 0;
 
   return (
-    <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
+    <section className="rounded-xl border border-line bg-surface p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="font-display text-xl">JSON курса</h2>
@@ -88,7 +88,7 @@ export function ImportPanel({ demoJson, onImport }: ImportPanelProps) {
           className={[
             'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium',
             status === 'valid' && 'bg-accent-soft text-accent',
-            status === 'invalid' && 'bg-clay/10 text-clay',
+            status === 'invalid' && 'bg-danger/10 text-danger',
             status === 'empty' && 'bg-paper text-muted',
           ]
             .filter(Boolean)
@@ -98,7 +98,7 @@ export function ImportPanel({ demoJson, onImport }: ImportPanelProps) {
             className={[
               'h-1.5 w-1.5 rounded-full',
               status === 'valid' && 'bg-accent',
-              status === 'invalid' && 'bg-clay',
+              status === 'invalid' && 'bg-danger',
               status === 'empty' && 'bg-muted/50',
             ]
               .filter(Boolean)
@@ -180,12 +180,12 @@ export function ImportPanel({ demoJson, onImport }: ImportPanelProps) {
       </div>
 
       {fileError && (
-        <p className="mt-3 rounded-xl border border-clay/25 bg-clay/5 px-3 py-2 text-xs text-clay">{fileError}</p>
+        <p className="mt-3 rounded-xl border border-danger/25 bg-danger/5 px-3 py-2 text-xs text-danger">{fileError}</p>
       )}
 
       {result && !result.ok && (
-        <div className="mt-4 rounded-xl border border-clay/25 bg-clay/5 p-4">
-          <p className="flex items-center gap-2 text-sm font-medium text-clay">
+        <div className="mt-4 rounded-xl border border-danger/25 bg-danger/5 p-4">
+          <p className="flex items-center gap-2 text-sm font-medium text-danger">
             <WarningIcon className="h-4 w-4" />
             Не получилось прочитать файл
           </p>
@@ -193,7 +193,7 @@ export function ImportPanel({ demoJson, onImport }: ImportPanelProps) {
             {result.issues.slice(0, 8).map((issue, index) => (
               <li key={`${issue.path}-${index}`} className="text-xs leading-relaxed text-ink/80">
                 {issue.path && (
-                  <code className="mr-1.5 rounded bg-surface px-1.5 py-0.5 font-mono text-[10px] text-clay">
+                  <code className="mr-1.5 rounded bg-surface px-1.5 py-0.5 font-mono text-[10px] text-danger">
                     {issue.path}
                   </code>
                 )}
@@ -223,7 +223,7 @@ export function ImportPanel({ demoJson, onImport }: ImportPanelProps) {
           {result.warnings.length > 0 && (
             <ul className="mt-3 space-y-1">
               {result.warnings.map((warning) => (
-                <li key={warning} className="text-[11px] leading-relaxed text-clay">
+                <li key={warning} className="text-[11px] leading-relaxed text-danger">
                   {warning}
                 </li>
               ))}
@@ -233,7 +233,7 @@ export function ImportPanel({ demoJson, onImport }: ImportPanelProps) {
           <button
             type="button"
             onClick={() => onImport(result.course)}
-            className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-medium text-white transition hover:bg-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2"
+            className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-accent px-5 py-2.5 text-sm font-medium text-white transition hover:bg-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2"
           >
             Импортировать курс
             <ArrowRightIcon className="h-4 w-4" />

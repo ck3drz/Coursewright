@@ -9,7 +9,7 @@ export function PromptCard() {
   const text = tab === 'skeleton' ? SKELETON_PROMPT_TEXT : PROMPT_TEXT;
 
   return (
-    <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
+    <section className="rounded-xl border border-line bg-surface p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-display text-xl">Промпт для нейросети</h2>

@@ -30,10 +30,10 @@ export function ImportView({ onImport }: { onImport: (course: CourseBlueprint) =
         <ImportPanel demoJson={demoJson} onImport={onImport} />
 
         <div className="space-y-5">
-          <section className="rounded-2xl border border-accent/30 bg-accent-soft/30 p-5">
+          <section className="rounded-xl border border-accent/30 bg-accent-soft/30 p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-[10px] uppercase tracking-[0.18em] text-accent">
+                <p className="text-[10px] text-accent">
                   Новый эксперимент
                 </p>
                 <h2 className="mt-1 font-display text-xl">Сгенерировать через OpenRouter</h2>
@@ -55,7 +55,7 @@ export function ImportView({ onImport }: { onImport: (course: CourseBlueprint) =
 
           <PromptCard />
 
-          <section className="rounded-2xl border border-line bg-surface p-5">
+          <section className="rounded-xl border border-line bg-surface p-5">
             <h2 className="font-display text-lg">Если файл не проходит</h2>
             <ul className="mt-3 space-y-2 text-xs leading-relaxed text-muted">
               <li>

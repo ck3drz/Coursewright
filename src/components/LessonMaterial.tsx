@@ -157,13 +157,13 @@ export function LessonMaterial({
   return (
     <section
       className={[
-        'mt-4 rounded-2xl border p-5',
+        'mt-4 rounded-xl border p-5',
         hasContent ? 'border-line bg-surface' : 'border-accent/25 bg-accent-soft/25',
       ].join(' ')}
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-[10px] uppercase tracking-[0.18em] text-muted">
+          <p className="text-[10px] text-muted">
             {hasContent ? 'Материал урока' : 'Материала пока нет'}
           </p>
           <h2 className="mt-1 font-display text-xl leading-tight">
@@ -187,7 +187,7 @@ export function LessonMaterial({
         )}
       </div>
 
-      <div className="mt-5 rounded-2xl border border-accent/25 bg-accent-soft/30 p-4">
+      <div className="mt-5 rounded-xl border border-accent/25 bg-accent-soft/30 p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="flex items-center gap-1.5 text-sm font-medium">
@@ -232,7 +232,7 @@ export function LessonMaterial({
             <button
               type="button"
               onClick={() => abortRef.current?.abort()}
-              className="inline-flex items-center gap-1 rounded-full border border-line px-2.5 py-1 text-[11px] text-muted transition hover:border-clay/40 hover:text-clay"
+              className="inline-flex items-center gap-1 rounded-full border border-line px-2.5 py-1 text-[11px] text-muted transition hover:border-danger/40 hover:text-danger"
             >
               <CloseIcon className="h-3 w-3" />
               Остановить
@@ -244,7 +244,7 @@ export function LessonMaterial({
           <div className="mt-3 space-y-3 border-t border-line pt-3">
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block">
-                <span className="text-[10px] uppercase tracking-[0.16em] text-muted">
+                <span className="text-[10px] text-muted">
                   API-ключ OpenRouter
                 </span>
                 <input
@@ -263,7 +263,7 @@ export function LessonMaterial({
                 />
               </label>
               <label className="block">
-                <span className="text-[10px] uppercase tracking-[0.16em] text-muted">Модель</span>
+                <span className="text-[10px] text-muted">Модель</span>
                 <input
                   type="text"
                   list="lesson-openrouter-models"
@@ -316,8 +316,8 @@ export function LessonMaterial({
         )}
 
         {aiError && (
-          <div className="mt-3 rounded-xl border border-clay/25 bg-clay/5 px-3 py-2">
-            <p className="text-xs leading-relaxed text-clay">{aiError}</p>
+          <div className="mt-3 rounded-xl border border-danger/25 bg-danger/5 px-3 py-2">
+            <p className="text-xs leading-relaxed text-danger">{aiError}</p>
             {aiIssues.length > 0 && (
               <ul className="mt-1.5 space-y-1">
                 {aiIssues.slice(0, 6).map((issue, index) => (
@@ -326,7 +326,7 @@ export function LessonMaterial({
                     className="text-[11px] leading-relaxed text-ink/80"
                   >
                     {issue.path && (
-                      <code className="mr-1.5 rounded bg-surface px-1 py-0.5 font-mono text-[10px] text-clay">
+                      <code className="mr-1.5 rounded bg-surface px-1 py-0.5 font-mono text-[10px] text-danger">
                         {issue.path}
                       </code>
                     )}
@@ -342,7 +342,7 @@ export function LessonMaterial({
       <div className="mt-5 space-y-5">
         <div className="flex items-center gap-3">
           <span className="h-px flex-1 bg-line" />
-          <span className="text-[10px] uppercase tracking-[0.18em] text-muted">Или вручную</span>
+          <span className="text-[10px] text-muted">Или вручную</span>
           <span className="h-px flex-1 bg-line" />
         </div>
 
@@ -387,13 +387,13 @@ export function LessonMaterial({
       </div>
 
       {issues && issues.length > 0 && (
-        <div className="mt-4 rounded-xl border border-clay/25 bg-clay/5 p-3">
-          <p className="text-xs font-medium text-clay">Не получилось разобрать ответ</p>
+        <div className="mt-4 rounded-xl border border-danger/25 bg-danger/5 p-3">
+          <p className="text-xs font-medium text-danger">Не получилось разобрать ответ</p>
           <ul className="mt-1.5 space-y-1">
             {issues.slice(0, 6).map((issue, index) => (
               <li key={`${issue.path}-${index}`} className="text-[11px] leading-relaxed text-ink/80">
                 {issue.path && (
-                  <code className="mr-1.5 rounded bg-surface px-1 py-0.5 font-mono text-[10px] text-clay">
+                  <code className="mr-1.5 rounded bg-surface px-1 py-0.5 font-mono text-[10px] text-danger">
                     {issue.path}
                   </code>
                 )}
@@ -405,7 +405,7 @@ export function LessonMaterial({
       )}
 
       {applied && warnings.length > 0 && (
-        <div className="mt-4 rounded-xl border border-gold/30 bg-gold/5 p-3">
+        <div className="mt-4 rounded-xl border border-line bg-paper p-3">
           <p className="flex items-center gap-1.5 text-xs font-medium text-ink">
             <CheckIcon className="h-3.5 w-3.5 text-accent" />
             Материал применён
