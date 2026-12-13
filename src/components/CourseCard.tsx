@@ -27,7 +27,7 @@ export function CourseCard({ course, progress, onDelete }: CourseCardProps) {
           type="button"
           onClick={onDelete}
           aria-label={`Удалить курс «${course.title}»`}
-          className="rounded-full p-1.5 text-muted/70 opacity-0 transition hover:bg-clay/10 hover:text-clay focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clay/40 group-hover:opacity-100"
+          className="rounded-full p-1.5 text-muted/70 opacity-0 transition hover:bg-danger/10 hover:text-danger focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/40 group-hover:opacity-100"
         >
           <TrashIcon className="h-4 w-4" />
         </button>

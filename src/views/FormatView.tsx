@@ -69,7 +69,7 @@ export function FormatView() {
       </a>
 
       <p className="mt-6 flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-muted">
-        <span className="h-1.5 w-1.5 rounded-full bg-clay" />
+        <span className="h-1.5 w-1.5 rounded-full bg-accent" />
         Открытый формат
       </p>
       <h1 className="mt-3 break-words font-display text-4xl leading-none tracking-tight sm:text-5xl">Course Blueprint</h1>
@@ -140,7 +140,7 @@ export function FormatView() {
             <div key={field.name} className="grid gap-1 px-4 py-3 sm:grid-cols-[10rem_1fr] sm:gap-4">
               <dt className="font-mono text-[12px] text-ink">
                 {field.name}
-                {field.required && <span className="ml-1.5 text-clay">*</span>}
+                {field.required && <span className="ml-1.5 text-danger">*</span>}
                 <span className="mt-0.5 block font-sans text-[10px] text-muted">{field.type}</span>
               </dt>
               <dd className="text-xs leading-relaxed text-muted">{field.note}</dd>
@@ -154,7 +154,7 @@ export function FormatView() {
             <div key={field.name} className="grid gap-1 px-4 py-3 sm:grid-cols-[10rem_1fr] sm:gap-4">
               <dt className="font-mono text-[12px] text-ink">
                 {field.name}
-                {field.required && <span className="ml-1.5 text-clay">*</span>}
+                {field.required && <span className="ml-1.5 text-danger">*</span>}
                 <span className="mt-0.5 block font-sans text-[10px] text-muted">{field.type}</span>
               </dt>
               <dd className="text-xs leading-relaxed text-muted">{field.note}</dd>

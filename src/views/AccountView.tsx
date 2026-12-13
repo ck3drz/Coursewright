@@ -86,7 +86,7 @@ export function AccountView({ user, configured }: { user: AuthUser | null; confi
             {error && (
               <p
                 role="alert"
-                className="mt-3 rounded-xl border border-clay/40 bg-clay/10 px-3.5 py-2.5 text-sm text-clay"
+                className="mt-3 rounded-xl border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-sm text-danger"
               >
                 {error}
               </p>
@@ -95,7 +95,7 @@ export function AccountView({ user, configured }: { user: AuthUser | null; confi
               type="button"
               onClick={handleSignOut}
               disabled={busy}
-              className="mt-4 rounded-full border border-clay/40 px-4 py-2 text-sm text-clay transition hover:bg-clay/10 disabled:cursor-not-allowed disabled:opacity-60"
+              className="mt-4 rounded-full border border-danger/40 px-4 py-2 text-sm text-danger transition hover:bg-danger/10 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {busy ? 'Выходим…' : 'Выйти из аккаунта'}
             </button>

@@ -53,7 +53,7 @@ function navigate(path: string): void {
 function NotFoundView({ message }: { message?: string }) {
   return (
     <div className="mx-auto max-w-xl px-5 py-24 text-center">
-      <p className="font-display text-6xl text-clay">404</p>
+      <p className="font-display text-6xl text-accent">404</p>
       <h1 className="mt-4 font-display text-3xl tracking-tight">Страница не нашлась</h1>
       <p className="mt-3 text-sm leading-relaxed text-muted">
         {message ?? 'Возможно, ссылка устарела или курс был удалён.'}

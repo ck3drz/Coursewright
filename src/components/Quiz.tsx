@@ -97,7 +97,7 @@ export function Quiz({ quiz, result, onComplete }: QuizProps) {
                         isCorrect
                           ? 'border-accent/50 bg-accent-soft/70'
                           : isWrong
-                            ? 'border-clay/50 bg-clay/5'
+                            ? 'border-danger/50 bg-danger/5'
                             : isSelected
                               ? 'border-accent/40 bg-accent-soft/35'
                               : 'border-line bg-paper/40 hover:border-accent/30',
@@ -152,7 +152,7 @@ export function Quiz({ quiz, result, onComplete }: QuizProps) {
           <div
             className={[
               'flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3',
-              passed ? 'bg-accent-soft/70 text-accent' : 'bg-clay/5 text-clay',
+              passed ? 'bg-accent-soft/70 text-accent' : 'bg-danger/5 text-danger',
             ].join(' ')}
           >
             <div>

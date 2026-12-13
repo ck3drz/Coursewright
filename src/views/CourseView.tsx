@@ -242,7 +242,7 @@ export function CourseView({
                         type="button"
                         onClick={() => onDeleteBlock(block.id)}
                         aria-label={`Удалить блок «${block.title}»`}
-                        className="rounded-full p-1.5 text-muted/70 transition hover:bg-clay/10 hover:text-clay"
+                        className="rounded-full p-1.5 text-muted/70 transition hover:bg-danger/10 hover:text-danger"
                       >
                         <TrashIcon className="h-4 w-4" />
                       </button>

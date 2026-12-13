@@ -93,7 +93,7 @@ export function LoginView({ user, configured }: { user: AuthUser | null; configu
                     setError(cause instanceof Error ? cause.message : String(cause)),
                   );
                 }}
-                className="rounded-full border border-line px-4 py-2 text-sm text-muted transition hover:border-clay/50 hover:text-clay"
+                className="rounded-full border border-line px-4 py-2 text-sm text-muted transition hover:border-danger/50 hover:text-danger"
               >
                 Выйти
               </button>
@@ -137,7 +137,7 @@ export function LoginView({ user, configured }: { user: AuthUser | null; configu
             {error && (
               <p
                 role="alert"
-                className="mt-3 rounded-xl border border-clay/40 bg-clay/10 px-3.5 py-2.5 text-sm text-clay"
+                className="mt-3 rounded-xl border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-sm text-danger"
               >
                 {error}
               </p>

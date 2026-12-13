@@ -232,7 +232,7 @@ export function LessonMaterial({
             <button
               type="button"
               onClick={() => abortRef.current?.abort()}
-              className="inline-flex items-center gap-1 rounded-full border border-line px-2.5 py-1 text-[11px] text-muted transition hover:border-clay/40 hover:text-clay"
+              className="inline-flex items-center gap-1 rounded-full border border-line px-2.5 py-1 text-[11px] text-muted transition hover:border-danger/40 hover:text-danger"
             >
               <CloseIcon className="h-3 w-3" />
               Остановить
@@ -316,8 +316,8 @@ export function LessonMaterial({
         )}
 
         {aiError && (
-          <div className="mt-3 rounded-xl border border-clay/25 bg-clay/5 px-3 py-2">
-            <p className="text-xs leading-relaxed text-clay">{aiError}</p>
+          <div className="mt-3 rounded-xl border border-danger/25 bg-danger/5 px-3 py-2">
+            <p className="text-xs leading-relaxed text-danger">{aiError}</p>
             {aiIssues.length > 0 && (
               <ul className="mt-1.5 space-y-1">
                 {aiIssues.slice(0, 6).map((issue, index) => (
@@ -326,7 +326,7 @@ export function LessonMaterial({
                     className="text-[11px] leading-relaxed text-ink/80"
                   >
                     {issue.path && (
-                      <code className="mr-1.5 rounded bg-surface px-1 py-0.5 font-mono text-[10px] text-clay">
+                      <code className="mr-1.5 rounded bg-surface px-1 py-0.5 font-mono text-[10px] text-danger">
                         {issue.path}
                       </code>
                     )}
@@ -387,13 +387,13 @@ export function LessonMaterial({
       </div>
 
       {issues && issues.length > 0 && (
-        <div className="mt-4 rounded-xl border border-clay/25 bg-clay/5 p-3">
-          <p className="text-xs font-medium text-clay">Не получилось разобрать ответ</p>
+        <div className="mt-4 rounded-xl border border-danger/25 bg-danger/5 p-3">
+          <p className="text-xs font-medium text-danger">Не получилось разобрать ответ</p>
           <ul className="mt-1.5 space-y-1">
             {issues.slice(0, 6).map((issue, index) => (
               <li key={`${issue.path}-${index}`} className="text-[11px] leading-relaxed text-ink/80">
                 {issue.path && (
-                  <code className="mr-1.5 rounded bg-surface px-1 py-0.5 font-mono text-[10px] text-clay">
+                  <code className="mr-1.5 rounded bg-surface px-1 py-0.5 font-mono text-[10px] text-danger">
                     {issue.path}
                   </code>
                 )}
@@ -405,7 +405,7 @@ export function LessonMaterial({
       )}
 
       {applied && warnings.length > 0 && (
-        <div className="mt-4 rounded-xl border border-gold/30 bg-gold/5 p-3">
+        <div className="mt-4 rounded-xl border border-line bg-paper p-3">
           <p className="flex items-center gap-1.5 text-xs font-medium text-ink">
             <CheckIcon className="h-3.5 w-3.5 text-accent" />
             Материал применён

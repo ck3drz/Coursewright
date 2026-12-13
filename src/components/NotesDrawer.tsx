@@ -131,7 +131,7 @@ export function NotesDrawer({
                       <button
                         type="button"
                         onClick={() => onDeleteBlock(block.id)}
-                        className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-[11px] text-muted transition hover:border-clay/40 hover:text-clay"
+                        className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-[11px] text-muted transition hover:border-danger/40 hover:text-danger"
                       >
                         <TrashIcon className="h-3.5 w-3.5" />
                         Удалить блок

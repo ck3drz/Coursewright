@@ -325,7 +325,7 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
       <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-muted">
-            <span className="h-1.5 w-1.5 rounded-full bg-clay" />
+            <span className="h-1.5 w-1.5 rounded-full bg-accent" />
             Экспериментальный режим
           </p>
           <h1 className="mt-2 font-display text-4xl tracking-tight sm:text-5xl">
@@ -435,8 +435,8 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
               Запомнить ключ в этом браузере. Без галочки он живёт только до перезагрузки страницы.
             </label>
 
-            <p className="mt-3 flex items-start gap-2 rounded-xl border border-gold/30 bg-gold/5 px-3 py-2 text-[11px] leading-relaxed text-muted">
-              <WarningIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-clay" />
+            <p className="mt-3 flex items-start gap-2 rounded-xl border border-line bg-paper px-3 py-2 text-[11px] leading-relaxed text-muted">
+              <WarningIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-danger" />
               Запросы идут напрямую в OpenRouter. Тема курса и структура отправляются третьей
               стороне. Не отправляйте личные заметки и прогресс.
             </p>
@@ -518,7 +518,7 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
               <button
                 type="button"
                 onClick={abortGeneration}
-                className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-line px-4 py-2 text-xs font-medium text-muted transition hover:border-clay/40 hover:text-clay"
+                className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-line px-4 py-2 text-xs font-medium text-muted transition hover:border-danger/40 hover:text-danger"
               >
                 <CloseIcon className="h-3.5 w-3.5" />
                 Остановить генерацию
@@ -572,7 +572,7 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
               className={[
                 'rounded-xl border px-3 py-2 text-xs leading-relaxed',
                 issues.length > 0 || failures.length > 0
-                  ? 'border-clay/25 bg-clay/5 text-clay'
+                  ? 'border-danger/25 bg-danger/5 text-danger'
                   : 'border-accent/25 bg-accent-soft/40 text-accent',
               ].join(' ')}
             >
@@ -581,8 +581,8 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
           )}
 
           {issues.length > 0 && (
-            <div className="rounded-xl border border-clay/25 bg-clay/5 p-4">
-              <p className="flex items-center gap-2 text-sm font-medium text-clay">
+            <div className="rounded-xl border border-danger/25 bg-danger/5 p-4">
+              <p className="flex items-center gap-2 text-sm font-medium text-danger">
                 <WarningIcon className="h-4 w-4" />
                 Ответ модели не прошёл проверку
               </p>
@@ -593,7 +593,7 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
                     className="text-xs leading-relaxed text-ink/80"
                   >
                     {issue.path && (
-                      <code className="mr-1.5 rounded bg-surface px-1.5 py-0.5 font-mono text-[10px] text-clay">
+                      <code className="mr-1.5 rounded bg-surface px-1.5 py-0.5 font-mono text-[10px] text-danger">
                         {issue.path}
                       </code>
                     )}
@@ -623,7 +623,7 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
                   type="button"
                   onClick={resetDraft}
                   disabled={isBusy}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-xs text-muted transition hover:border-clay/40 hover:text-clay disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-xs text-muted transition hover:border-danger/40 hover:text-danger disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <CloseIcon className="h-3.5 w-3.5" />
                   Сбросить
@@ -640,7 +640,7 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
               {warnings.length > 0 && (
                 <ul className="mt-3 space-y-1">
                   {warnings.map((warning) => (
-                    <li key={warning} className="text-[11px] leading-relaxed text-clay">
+                    <li key={warning} className="text-[11px] leading-relaxed text-danger">
                       {warning}
                     </li>
                   ))}
@@ -735,8 +735,8 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
               </div>
 
               {failures.length > 0 && (
-                <div className="mt-4 rounded-xl border border-clay/25 bg-clay/5 p-3">
-                  <p className="text-xs font-medium text-clay">Не удалось собрать</p>
+                <div className="mt-4 rounded-xl border border-danger/25 bg-danger/5 p-3">
+                  <p className="text-xs font-medium text-danger">Не удалось собрать</p>
                   <ul className="mt-1.5 space-y-1">
                     {failures.map((failure, index) => (
                       <li
