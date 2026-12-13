@@ -12,6 +12,7 @@ import { Footer } from './components/Footer';
 import { AboutView } from './views/AboutView';
 import { LandingView } from './views/LandingView';
 import { DashboardView } from './views/DashboardView';
+import { ScheduleView } from './views/ScheduleView';
 import { ImportView } from './views/ImportView';
 import { AiGenerateView } from './views/AiGenerateView';
 import { CourseView } from './views/CourseView';
@@ -26,6 +27,7 @@ function parseHash(hash: string): Route {
   if (path === '/import') return { name: 'import' };
   if (path === '/ai') return { name: 'ai' };
   if (path === '/format') return { name: 'format' };
+  if (path === '/schedule') return { name: 'schedule' };
   if (path === '/welcome') return { name: 'welcome' };
   if (path === '/about') return { name: 'about' };
   if (path === '/demo') return { name: 'demo' };
@@ -358,12 +360,19 @@ export default function App() {
             <DashboardView
               courses={state.courses}
               progress={state.progress}
-              schedule={state.schedule}
               onDelete={handleDelete}
-              onMoveLesson={handleMoveLesson}
-              onResetLesson={handleResetLesson}
             />
           ))}
+
+        {route.name === 'schedule' && (
+          <ScheduleView
+            courses={state.courses}
+            progress={state.progress}
+            schedule={state.schedule}
+            onMoveLesson={handleMoveLesson}
+            onResetLesson={handleResetLesson}
+          />
+        )}
 
         {route.name === 'welcome' && (
           <LandingView onOpenDemo={handleOpenDemo} hasCourses={state.courses.length > 0} />
