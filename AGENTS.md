@@ -11,9 +11,10 @@ Coursewright is a client-only React SPA that turns a Course Blueprint JSON into 
   - Single file: `pnpm test src/lib/validate.test.ts`
   - Single test: `pnpm test -t "имя теста"`
 - `pnpm serve` — serves `dist` at `http://127.0.0.1:4173` with SPA fallback to `index.html`. `pnpm preview` is Vite's own preview server.
+- `pnpm check:hosting` — verifies that CSP in `public/_headers` and `vercel.json` match and still allow `https://openrouter.ai`. Run it after editing either file.
 - Windows launcher: `pwsh -ExecutionPolicy Bypass -File .\start.ps1` (`-Dev`, `-Port 8080`, `-NoBrowser`). It invokes Vite directly, so it does not run `tsc`; use `pnpm build` for a full typechecked build.
 - If pnpm 10+ blocks esbuild's install script, run `pnpm approve-builds` (`pnpm-workspace.yaml` already lists `esbuild`). If `pnpm` is not on PATH, `start.ps1` falls back to Node/pnpm under `~/.dsh/dsh-runtimes/...`.
-- No CI workflows exist in this repo.
+- CI is `.github/workflows/ci.yml` (tests + build); GitHub Pages deploy is `.github/workflows/deploy-pages.yml`. Hosting configs: `netlify.toml`, `vercel.json`, `public/_headers`; guide in `docs/HOSTING.md`.
 
 ## Layout
 
@@ -24,11 +25,13 @@ Coursewright is a client-only React SPA that turns a Course Blueprint JSON into 
 - `src/types.ts` — Course Blueprint and persisted app-state types.
 - `public/schema/course-blueprint-v1.json` — public JSON Schema. `README.md` and the `#/format` page document the same format.
 - `scripts/serve.mjs` — static server used by `pnpm serve` and `start.ps1`.
+- `docs/HOSTING.md` — deployment guide; `netlify.toml`, `vercel.json`, `public/_headers` hold host configs and security headers.
 - `dist/` is generated and gitignored; edit `src/`, not `dist/`.
 
 ## Invariants and gotchas
 
 - Routing is hand-written: routes are the `Route` union in `src/types.ts` plus `parseHash` in `src/App.tsx`. Add new routes in both and build links with `courseHref` / `lessonHref` from `src/lib/routes.ts`. Existing routes: `#/`, `#/welcome`, `#/import`, `#/ai`, `#/format`, `#/about`, `#/demo`, `#/course/:id`, `#/course/:id/lesson/:moduleIndex/:lessonIndex`. Hash routing plus `base: './'` in `vite.config.ts` keeps static hosting rewrite-free.
+- Hosting is plain static: publish `dist`, no server env vars. Keep CSP in `public/_headers` and `vercel.json` in sync; it must allow `connect-src https://openrouter.ai` for BYOK. GitHub Pages cannot set headers. `localStorage` is origin-bound, so changing the domain or port gives an empty library; document export/migration rather than assuming data moves.
 - Lesson identity is positional: progress keys are `"<moduleIndex>.<lessonIndex>"` (`src/lib/plan.ts`), and schedule keys are `"<courseId>::<lessonKey>"` (`src/lib/schedule.ts`). Reordering or deleting lessons invalidates stored progress/schedule; add migration or reindexing if you do it.
 - Persistence is defensive: `src/lib/store.ts` normalizes and silently drops malformed stored data. Add new persisted fields to `normalizeProgress` / `normalizeCourse` and cover them in `src/lib/store.test.ts`, or data will disappear on reload.
 - Import validation is custom, not `ajv`. `src/lib/validate.ts` leniently strips BOM, Markdown fences, and surrounding prose, repairs smart quotes and trailing commas, and returns Russian issues with field paths such as `modules[0].lessons[1].type` (capped at 30). Limits and defaults live in that file.

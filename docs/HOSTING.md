@@ -1,0 +1,155 @@
+# Хостинг Coursewright
+
+Coursewright — статическое SPA без бэкенда. Сборка кладёт готовые файлы в `dist`, а всё состояние пользователя живёт в `localStorage` браузера. Для публикации достаточно любого статического хостинга: Netlify, Vercel, Cloudflare Pages, GitHub Pages или обычного nginx.
+
+## Что публикуется
+
+```bash
+pnpm install --frozen-lockfile
+pnpm test
+pnpm build
+```
+
+После сборки в `dist/` лежат `index.html`, хэшированные файлы в `assets/`, `favicon.svg`, `robots.txt`, `schema/` и файлы заголовков. Каталог `dist/` в git не хранится.
+
+В проекте уже настроено:
+
+- `base: './'` в `vite.config.ts` — сайт работает и в корне домена, и в подпапке вроде `/Coursewright/`;
+- hash-маршруты (`#/course/...`) — серверные rewrite и SPA-fallback не нужны;
+- `netlify.toml` — команда сборки и каталог публикации для Netlify;
+- `vercel.json` — сборка, кэш и заголовки безопасности для Vercel;
+- `public/_headers` — те же заголовки для Netlify и Cloudflare Pages;
+- `.github/workflows/ci.yml` — тесты, сборка и `pnpm check:hosting` (сверка CSP) на push и pull request;
+- `.github/workflows/deploy-pages.yml` — публикация на GitHub Pages.
+
+Проверить, что политики безопасности в `public/_headers` и `vercel.json` не разъехались:
+
+```bash
+pnpm check:hosting
+```
+
+## Требования
+
+- Node.js 20.19 или новее (см. `.nvmrc` и `engines` в `package.json`);
+- pnpm 10 (версия закреплена в `packageManager`).
+
+Секреты и переменные окружения не нужны. В репозитории не должно быть API-ключей: AI-режим работает по BYOK, ключ вводит сам пользователь и хранит его только в браузере.
+
+## Netlify
+
+1. Подключите репозиторий: **Add new site → Import an existing project**.
+2. Netlify прочитает `netlify.toml`: команда `pnpm build`, каталог `dist`.
+3. Нажмите **Deploy**.
+
+`public/_headers` автоматически добавит CSP, `Referrer-Policy`, `nosniff`, `Permissions-Policy` и кэширование. Проверить заголовки можно так:
+
+```bash
+curl -I https://ваш-домен.netlify.app/
+```
+
+## Vercel
+
+1. Импортируйте репозиторий в Vercel.
+2. Framework определится как Vite, но `vercel.json` уже задаёт `pnpm build` и `dist`.
+3. Задеплойте проект.
+
+Заголовки безопасности и кэш описаны в `vercel.json`. Если меняете CSP, обновите его вместе с `public/_headers`, чтобы хостинги не расходились.
+
+## Cloudflare Pages
+
+1. **Workers & Pages → Create → Pages → Connect to Git**.
+2. Build command: `pnpm build`.
+3. Build output directory: `dist`.
+4. В переменных окружения добавьте `NODE_VERSION = 20`.
+
+Файл `public/_headers` подхватится автоматически. Cloudflare Pages не поддерживает SPA-fallback из коробки, но он и не нужен: маршруты живут после `#`.
+
+## GitHub Pages
+
+В репозитории уже есть workflow `.github/workflows/deploy-pages.yml`.
+
+1. Откройте **Settings → Pages**.
+2. В **Build and deployment → Source** выберите **GitHub Actions**.
+3. Сделайте push в `main` или `master` (или запустите workflow вручную во вкладке Actions).
+
+Сайт откроется по адресу `https://<user>.github.io/Coursewright/`. Благодаря `base: './'` подпапка работает без правок. Пользовательские домены настраиваются там же, в **Settings → Pages → Custom domain**.
+
+Ограничение GitHub Pages: он не позволяет задавать HTTP-заголовки. CSP и кэширование из `public/_headers` там не применятся. Если заголовки важны, поставьте перед сайтом Cloudflare или используйте Netlify/Vercel/Cloudflare Pages.
+
+## Свой сервер или nginx
+
+Раздавайте `dist` как обычную статику. Для hash-маршрутов rewrite не требуется. Минимальный пример:
+
+```nginx
+server {
+  listen 443 ssl;
+  server_name course.example.com;
+  root /var/www/coursewright;
+  index index.html;
+
+  location /assets/ {
+    add_header Cache-Control "public, max-age=31536000, immutable";
+    try_files $uri =404;
+  }
+
+  location / {
+    add_header Cache-Control "no-cache";
+    try_files $uri $uri/ /index.html;
+  }
+}
+```
+
+Заголовки безопасности из `public/_headers` перенесите в конфигурацию сервера вручную.
+
+## Данные пользователей и смена домена
+
+Это важно проговорить до публикации:
+
+- курсы, прогресс, заметки и расписание хранятся в `localStorage` и привязаны к origin — схеме, домену и порту;
+- переход с `localhost:5173` на боевой домен, с `user.github.io/repo` на свой домен или даже смена порта создаёт новую пустую библиотеку;
+- сохранённый ключ OpenRouter тоже привязан к origin и после переезда его нужно ввести заново;
+- перед сменой адреса выгрузите нужные курсы в `.course.json` или `.md`;
+- у preview-деплоев (Netlify Deploy Preview, Vercel Preview) отдельный origin и отдельное хранилище.
+
+Серверной резервной копии нет — это осознанное устройство приложения.
+
+## Безопасность и CSP
+
+Базовая политика уже описана в `public/_headers` и `vercel.json`:
+
+```text
+default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self';
+style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self';
+connect-src 'self' https://openrouter.ai; form-action 'self';
+frame-ancestors 'none'; upgrade-insecure-requests
+```
+
+Что учесть:
+
+- `connect-src https://openrouter.ai` нужен для AI-режима. Если добавляете новый API, допишите его домен в оба файла;
+- `img-src 'self' data:` намеренно не разрешает внешние картинки из Markdown. Это защищает от трекинга; при необходимости ослабьте политику осознанно;
+- `style-src 'unsafe-inline'` нужен из-за inline-стилей прогресс-баров;
+- Markdown санитизируется через DOMPurify, CSP — дополнительный слой защиты;
+- не добавляйте общий ключ OpenRouter в сборку и не проксируйте его через статический хостинг: ключ должен оставаться у пользователя.
+
+## Кэширование
+
+- `/assets/*` — хэшированные файлы, кэш на год с `immutable`;
+- `/` и `/index.html` — `no-cache`, чтобы после деплоя пользователь получил новую версию;
+- `/schema/*` — час, схема меняется редко.
+
+## Чек-лист после деплоя
+
+- `https://<домен>/` открывает кабинет или лендинг;
+- `https://<домен>/#/demo` открывает демо-курс;
+- импорт JSON работает, курс появляется в библиотеке;
+- глубокая ссылка на урок переживает перезагрузку страницы;
+- заметка и прогресс сохраняются после перезагрузки;
+- в AI-режиме открываются настройки, а запрос уходит только после нажатия кнопки;
+- в консоли браузера нет ошибок CSP;
+- `robots.txt` отдаётся, HTTPS включён;
+- заголовки видны в `curl -I` (кроме GitHub Pages).
+
+## Обновления и откат
+
+Обычный цикл: коммит → push → CI (`pnpm test`, `pnpm build`) → деплой. Netlify, Vercel и Cloudflare хранят историю деплоев и позволяют откатиться к предыдущему. GitHub Pages откатывается повторным запуском workflow на нужном коммите.
