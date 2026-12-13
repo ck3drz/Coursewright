@@ -1,4 +1,5 @@
 import type { Route } from '../types';
+import type { AuthUser } from '../lib/auth';
 import { Logo } from './Logo';
 
 function navClass(active: boolean): string {
@@ -8,7 +9,15 @@ function navClass(active: boolean): string {
   ].join(' ');
 }
 
-export function Header({ route }: { route: Route }) {
+export function Header({
+  route,
+  user = null,
+  authEnabled = false,
+}: {
+  route: Route;
+  user?: AuthUser | null;
+  authEnabled?: boolean;
+}) {
   return (
     <header className="sticky top-0 z-40 border-b border-line/80 bg-paper/85 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:gap-4 sm:px-8">
@@ -46,6 +55,17 @@ export function Header({ route }: { route: Route }) {
           >
             О проекте
           </a>
+          {authEnabled && (
+            <a
+              href="#/account"
+              className={`hidden sm:inline-flex ${navClass(
+                route.name === 'account' || route.name === 'login',
+              )}`}
+              title={user ? 'Аккаунт' : 'Войти'}
+            >
+              {user ? 'Аккаунт' : 'Войти'}
+            </a>
+          )}
           <a
             href="#/import"
             className="rounded-full bg-accent px-3 py-1.5 text-sm font-medium text-white transition hover:bg-accent-strong sm:px-3.5"

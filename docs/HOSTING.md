@@ -32,10 +32,19 @@ pnpm check:hosting
 
 ## Требования
 
-- Node.js 20.19 или новее (см. `.nvmrc` и `engines` в `package.json`);
+- Node.js 22 или новее (см. `.nvmrc` и `engines` в `package.json`; этого требует `@supabase/supabase-js`);
 - pnpm 10 (версия закреплена в `packageManager`).
 
-Секреты и переменные окружения не нужны. В репозитории не должно быть API-ключей: AI-режим работает по BYOK, ключ вводит сам пользователь и хранит его только в браузере.
+Обязательных секретов нет. В репозитории не должно быть API-ключей: AI-режим работает по BYOK, ключ вводит сам пользователь и хранит его только в браузере.
+
+Аккаунты включаются двумя необязательными переменными сборки (см. `.env.example`):
+
+| Переменная | Значение | Секрет? |
+|---|---|---|
+| `VITE_SUPABASE_URL` | Project URL из Supabase | нет, публичный адрес |
+| `VITE_SUPABASE_ANON_KEY` | anon public key | нет, защищён RLS |
+
+Без них приложение собирается и работает полностью локально: страницы `#/login` и `#/account` показывают инструкцию по подключению вместо формы. Пароль базы и `service_role` ключ во фронтенд не попадают никогда — они обходят RLS.
 
 ## Netlify
 
@@ -62,7 +71,8 @@ curl -I https://ваш-домен.netlify.app/
 1. **Workers & Pages → Create → Pages → Connect to Git**.
 2. Build command: `pnpm build`.
 3. Build output directory: `dist`.
-4. В переменных окружения добавьте `NODE_VERSION = 20`.
+4. В переменных окружения добавьте `NODE_VERSION = 22`.
+5. Если нужны аккаунты, добавьте `VITE_SUPABASE_URL` и `VITE_SUPABASE_ANON_KEY` в переменные сборки.
 
 Файл `public/_headers` подхватится автоматически. Cloudflare Pages не поддерживает SPA-fallback из коробки, но он и не нужен: маршруты живут после `#`.
 
@@ -103,6 +113,35 @@ server {
 
 Заголовки безопасности из `public/_headers` перенесите в конфигурацию сервера вручную.
 
+## Аккаунты (Supabase)
+
+Вход необязателен, и на текущем этапе он не синхронизирует курсы: в облако уходят только почта и служебные данные сессии. Схема и RLS уже лежат в [supabase/schema.sql](../supabase/schema.sql).
+
+1. Создайте проект Supabase в нужном регионе (для личных данных — ближе к аудитории, например `eu-central`).
+2. **SQL Editor → New query**: вставьте `supabase/schema.sql` целиком и нажмите Run. Скрипт идемпотентен, его можно запускать повторно.
+3. **Project Settings → API**: скопируйте Project URL и `anon public` ключ.
+4. Локально: скопируйте `.env.example` в `.env.local` и заполните обе переменные. `.env.local` в `.gitignore`.
+5. **Authentication → URL Configuration**: в `Redirect URLs` добавьте адреса возврата — `http://localhost:5173/` и `https://<user>.github.io/Coursewright/` (со слэшем на конце, без `#`). В `Site URL` укажите основной адрес.
+6. **Authentication → Providers**: включите Email (magic link). Для Google: создайте OAuth-клиент в Google Cloud, redirect URI `https://<project>.supabase.co/auth/v1/callback`, затем включите провайдер в Supabase и вставьте Client ID/Secret.
+   - **Почта по умолчанию не для продакшена.** Встроенный SMTP Supabase отправляет письма только на адреса участников организации и не больше 2 писем в час. Для реальных пользователей настройте свой SMTP (Resend, Brevo, Postmark, SES) в **Authentication → Emails → SMTP Settings**; после этого лимит станет 30 писем в час (и его можно поднять).
+   - **Ссылку из письма открывайте в том же браузере**, где запрашивали вход: PKCE-проверка хранится в `localStorage`, в другом браузере вернётся ошибка обмена кода. Сама ссылка одноразовая и живёт час.
+   - В Google Cloud в режиме **Testing** войти могут только добавленные test users; чтобы пустить всех, опубликуйте приложение (для scopes `openid`, `email`, `profile` проверка не требуется).
+7. Для GitHub Pages добавьте `VITE_SUPABASE_URL` и `VITE_SUPABASE_ANON_KEY` в **Settings → Secrets and variables → Actions → New repository secret**: `deploy-pages.yml` передаёт их в сборку. На Netlify, Vercel и Cloudflare Pages те же две переменные задаются в настройках проекта (это переменные сборки, а не секреты сервера).
+   - Нужны именно **repository secrets**: job `build` не использует environment `github-pages`, поэтому environment-секреты до сборки не дойдут и сайт соберётся без аккаунтов. Альтернатива — **Variables** (`vars.*`), но тогда в workflow надо заменить `secrets` на `vars`.
+   - Добавление секрета само по себе не пересобирает сайт: нужен новый push в `master` или **Re-run all jobs** у «Deploy to GitHub Pages».
+   - Проверка: `#/login` показывает форму, а не карточку «Аккаунты выключены». Ключ всё равно попадёт в JS-бандл — это нормально, строки защищает RLS.
+
+Проверка: `pnpm dev`, открыть `#/account` → «Войти» → ввести почту → перейти по ссылке из письма. Адрес вернётся на `http://localhost:5173/` с `?code=...`, SDK обменяет его на сессию и очистит query.
+
+Что важно знать:
+
+- `flowType: 'pkce'` обязателен: при hash-роутинге токены в `#` конфликтуют с маршрутизатором, а PKCE возвращает код в query;
+- адрес возврата не содержит hash, поэтому после входа пользователь попадает на главную, а не на `#/account`;
+- RLS — единственная граница доступа: `anon`-ключ публичен, роль `anon` не имеет прав на таблицы, а каждая строка закрыта политикой `user_id = auth.uid()`;
+- выход в `#/account` завершает сессию, но локальная библиотека остаётся: синхронизации ещё нет;
+- ключ OpenRouter не связан с аккаунтом и не синхронизируется — на новом устройстве его вводят заново;
+- в CSP уже разрешён `connect-src https://*.supabase.co`; если используете собственный домен Supabase, добавьте его в `vite.config.ts`, `public/_headers` и `vercel.json` и прогоните `pnpm check:hosting`.
+
 ## Данные пользователей и смена домена
 
 Это важно проговорить до публикации:
@@ -126,15 +165,15 @@ server {
 ```text
 default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self';
 style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self';
-connect-src 'self' https://openrouter.ai; form-action 'self';
-frame-ancestors 'none'; upgrade-insecure-requests
+connect-src 'self' https://openrouter.ai https://*.supabase.co;
+form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
 ```
 
 В meta-версии намеренно нет `frame-ancestors` (в meta игнорируется) и `upgrade-insecure-requests` (сломал бы локальную раздачу `dist` по http). Эти два отличия зашиты в `scripts/check-hosting.mjs`.
 
 Что учесть:
 
-- `connect-src https://openrouter.ai` нужен для AI-режима. Если добавляете новый API, допишите его домен во все три источника и прогоните `pnpm build && pnpm check:hosting`;
+- `connect-src https://openrouter.ai` нужен для AI-режима, `https://*.supabase.co` — для входа и будущей синхронизации. Если добавляете новый API, допишите его домен во все три источника и прогоните `pnpm build && pnpm check:hosting`;
 - meta CSP добавляется только в сборку: в исходном `index.html` её быть не должно, иначе Vite dev заблокирует инлайновый preamble Fast Refresh. Это тоже проверяет `check:hosting`;
 - `img-src 'self' data:` намеренно не разрешает внешние картинки из Markdown. Это защищает от трекинга; при необходимости ослабьте политику осознанно;
 - `style-src 'unsafe-inline'` нужен из-за inline-стилей прогресс-баров;
@@ -155,6 +194,7 @@ frame-ancestors 'none'; upgrade-insecure-requests
 - глубокая ссылка на урок переживает перезагрузку страницы;
 - заметка и прогресс сохраняются после перезагрузки;
 - в AI-режиме открываются настройки, а запрос уходит только после нажатия кнопки;
+- если подключён Supabase: `#/account` открывается, письмо со ссылкой приходит, после перехода по ссылке в шапке появляется «Аккаунт»;
 - в консоли браузера нет ошибок CSP;
 - `robots.txt` отдаётся, HTTPS включён;
 - заголовки видны в `curl -I` (кроме GitHub Pages).
