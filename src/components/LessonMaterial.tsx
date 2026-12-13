@@ -204,7 +204,7 @@ export function LessonMaterial({
               type="button"
               onClick={() => void generateWithByok()}
               disabled={aiBusy}
-              className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
+              className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-medium text-on-accent transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
             >
               <SparkIcon className="h-3.5 w-3.5" />
               {aiBusy
@@ -426,7 +426,7 @@ export function LessonMaterial({
           type="button"
           onClick={apply}
           disabled={!text.trim()}
-          className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
+          className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-medium text-on-accent transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
         >
           <PlusIcon className="h-3.5 w-3.5" />
           Применить материал

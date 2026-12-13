@@ -142,7 +142,7 @@ export function Quiz({ quiz, result, onComplete }: QuizProps) {
               type="button"
               onClick={check}
               disabled={!allAnswered}
-              className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
+              className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-on-accent transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
             >
               Проверить
               <ArrowRightIcon className="h-4 w-4" />

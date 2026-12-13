@@ -93,7 +93,7 @@ export function LessonView({
               'ml-1 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition',
               done
                 ? 'border border-accent/30 bg-accent-soft text-accent hover:bg-accent-soft/70'
-                : 'bg-accent text-white hover:bg-accent-strong',
+                : 'bg-accent text-on-accent hover:bg-accent-strong',
             ].join(' ')}
           >
             <CheckIcon className="h-3.5 w-3.5" />

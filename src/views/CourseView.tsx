@@ -120,7 +120,7 @@ export function CourseView({
           {next && (
             <a
               href={lessonHref(course.id, next.moduleIndex, next.lessonIndex)}
-              className="shrink-0 rounded-full bg-accent px-3 py-2 text-xs font-medium text-white transition hover:bg-accent-strong"
+              className="shrink-0 rounded-full bg-accent px-3 py-2 text-xs font-medium text-on-accent transition hover:bg-accent-strong"
             >
               Открыть
             </a>
@@ -171,7 +171,7 @@ export function CourseView({
                             className={[
                               'flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-[10px] tabular-nums',
                               done
-                                ? 'border-accent bg-accent text-white'
+                                ? 'border-accent bg-accent text-on-accent'
                                 : 'border-line text-muted',
                             ].join(' ')}
                           >
@@ -279,7 +279,7 @@ export function CourseView({
                 </p>
                 <a
                   href={lessonHref(course.id, next.moduleIndex, next.lessonIndex)}
-                  className="mt-3 block w-full rounded-full bg-accent px-3 py-2 text-center text-xs font-medium text-white transition hover:bg-accent-strong"
+                  className="mt-3 block w-full rounded-full bg-accent px-3 py-2 text-center text-xs font-medium text-on-accent transition hover:bg-accent-strong"
                 >
                   Открыть урок
                 </a>

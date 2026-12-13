@@ -66,7 +66,7 @@ export function CourseSidebar({ courseTitle }: CourseSidebarProps) {
       <div className="mt-auto space-y-2 pt-8">
         <a
           href="#/import"
-          className="flex items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-white transition hover:bg-accent-strong"
+          className="flex items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-on-accent transition hover:bg-accent-strong"
         >
           <PlusIcon className="h-4 w-4" />
           Новый курс

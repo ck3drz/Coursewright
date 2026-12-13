@@ -161,7 +161,7 @@ export function NotesDrawer({
                 type="button"
                 onClick={addBlock}
                 disabled={!title.trim() || !content.trim()}
-                className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-accent px-3 py-2 text-xs font-medium text-white transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
+                className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-accent px-3 py-2 text-xs font-medium text-on-accent transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
               >
                 <PlusIcon className="h-3.5 w-3.5" />
                 Добавить блок в курс

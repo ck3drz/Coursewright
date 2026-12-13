@@ -46,7 +46,7 @@ export function DashboardView({ courses, progress, onDelete }: DashboardViewProp
         </div>
         <a
           href="#/import"
-          className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-white transition hover:bg-accent-strong"
+          className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-on-accent transition hover:bg-accent-strong"
         >
           <SparkIcon className="h-4 w-4" />
           Импортировать курс
@@ -70,7 +70,7 @@ export function DashboardView({ courses, progress, onDelete }: DashboardViewProp
               {formatMinutes(target.lesson.lesson.estimated_minutes)}
             </p>
           </div>
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white">
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-on-accent">
             Продолжить
             <ArrowRightIcon className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
           </span>

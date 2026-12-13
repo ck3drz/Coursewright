@@ -47,10 +47,31 @@
   --color-accent-strong: #24472f;
   --color-accent-soft: #eef4ef;
   --color-danger: #a32d2d;
+  --color-on-accent: #ffffff;
 
   --font-display: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+
+/* Тёмная тема: те же имена токенов, другие значения. Выбор задаёт data-theme на <html>. */
+:root {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-paper: #111111;
+  --color-surface: #161616;
+  --color-ink: #f2f2f2;
+  --color-muted: #a3a3a3;
+  --color-subtle: #777777;
+  --color-line: #2a2a2a;
+  --color-accent: #6fa37d;
+  --color-accent-strong: #8fbb9a;
+  --color-accent-soft: #1d2a21;
+  --color-danger: #e07a7a;
+  --color-on-accent: #111111;
 }
 
 @layer base {

@@ -83,7 +83,7 @@ export function AboutView() {
         <div className="mt-6 flex flex-wrap gap-3">
           <a
             href="#/import"
-            className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-white transition hover:bg-accent-strong"
+            className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-on-accent transition hover:bg-accent-strong"
           >
             Импортировать курс
             <ArrowRightIcon className="h-4 w-4" />
@@ -192,7 +192,7 @@ export function AboutView() {
         <div className="mt-4 flex flex-wrap gap-3">
           <a
             href="#/demo"
-            className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-white transition hover:bg-accent-strong"
+            className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-on-accent transition hover:bg-accent-strong"
           >
             Открыть демо
             <ArrowRightIcon className="h-4 w-4" />
