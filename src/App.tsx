@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { AppState, Course, CourseBlueprint, Route } from './types';
 import { createCourse, emptyProgress, loadState, saveState, touchCourse } from './lib/store';
+import { accountStateKey, loadAccountState } from './lib/syncStorage';
+import { useCloudSync } from './lib/useCloudSync';
 import type { LessonPatch } from './lib/lessonMaterial';
 import { scheduleKey } from './lib/schedule';
 import { AUTH_ERROR_KEY, describeAuthError, readAuthError } from './lib/auth';
@@ -20,6 +22,7 @@ import { LessonView } from './views/LessonView';
 import { FormatView } from './views/FormatView';
 import { LoginView } from './views/LoginView';
 import { AccountView } from './views/AccountView';
+import { SyncConflictDialog } from './components/SyncConflictDialog';
 
 function parseHash(hash: string): Route {
   const path = hash.replace(/^#/, '') || '/';
@@ -72,6 +75,10 @@ function NotFoundView({ message }: { message?: string }) {
 
 export default function App() {
   const [state, setState] = useState<AppState>(() => loadState());
+  const [activeUserId, setActiveUserId] = useState<string | null>(null);
+  const [accountLoadError, setAccountLoadError] = useState<string | null>(null);
+  const [localStorageError, setLocalStorageError] = useState<string | null>(null);
+  const [accountLoadAttempt, setAccountLoadAttempt] = useState(0);
   const [route, setRoute] = useState<Route>(() => {
     const authError = readAuthError(window.location.search);
     if (authError) {
@@ -85,18 +92,56 @@ export default function App() {
     return parseHash(window.location.hash);
   });
   const auth = useAuth();
+  const currentUserId = auth.user?.id ?? null;
+  const accountReady =
+    !auth.loading && activeUserId === currentUserId && accountLoadError === null;
+  const sync = useCloudSync(
+    currentUserId,
+    state,
+    setState,
+    accountReady && localStorageError === null,
+  );
 
   useEffect(() => {
+    if (auth.loading || activeUserId === currentUserId) return;
+    try {
+      const nextState = currentUserId ? loadAccountState(currentUserId) : loadState();
+      setState(nextState);
+      setActiveUserId(currentUserId);
+      setAccountLoadError(null);
+      setLocalStorageError(null);
+    } catch (cause) {
+      setAccountLoadError(
+        cause instanceof Error
+          ? cause.message
+          : 'Не удалось прочитать локальные данные. Они не были изменены.',
+      );
+    }
+  }, [auth.loading, currentUserId, activeUserId, accountLoadAttempt]);
+
+  useEffect(() => {
+    if (!accountReady) return;
+    try {
+      saveState(state, undefined, activeUserId ? accountStateKey(activeUserId) : undefined);
+      setLocalStorageError(null);
+    } catch (cause) {
+      setLocalStorageError(
+        cause instanceof Error
+          ? `Не удалось сохранить изменения на этом устройстве: ${cause.message}`
+          : 'Не удалось сохранить изменения на этом устройстве.',
+      );
+    }
+  }, [state, accountReady, activeUserId]);
+
+  useEffect(() => {
+    if (!accountReady) return;
     const onHashChange = () => setRoute(parseHash(window.location.hash));
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
+  }, [accountReady]);
 
   useEffect(() => {
-    saveState(state);
-  }, [state]);
-
-  useEffect(() => {
+    if (!accountReady) return;
     window.scrollTo({ top: 0, behavior: 'auto' });
     if (route.name === 'course') {
       setState((prev) => touchCourse(prev, route.id));
@@ -107,7 +152,7 @@ export default function App() {
     if (route.name === 'demo') {
       handleOpenDemo();
     }
-  }, [route]);
+  }, [route, accountReady]);
 
 
   function handleImport(blueprint: CourseBlueprint) {
@@ -353,6 +398,41 @@ export default function App() {
       )}
 
       <main className="flex-1">
+        {!accountReady ? (
+          <section className="mx-auto max-w-xl px-5 py-20 text-center">
+            <h1 className="font-display text-2xl">Открываем библиотеку</h1>
+            <p role={accountLoadError ? 'alert' : 'status'} className="mt-3 text-sm text-muted">
+              {accountLoadError ?? 'Проверяем аккаунт и загружаем его локальные данные…'}
+            </p>
+            {accountLoadError && (
+              <button
+                type="button"
+                onClick={() => setAccountLoadAttempt((attempt) => attempt + 1)}
+                className="mt-4 rounded-lg border border-line px-4 py-2 text-sm text-ink transition hover:border-accent/50"
+              >
+                Повторить загрузку
+              </button>
+            )}
+          </section>
+        ) : (
+          <>
+            {localStorageError && (
+              <p
+                role="alert"
+                className="mx-auto mt-4 max-w-5xl rounded-xl border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger"
+              >
+                {localStorageError} Синхронизация приостановлена, пока локальное сохранение не
+                заработает.
+              </p>
+            )}
+            {sync.error && route.name !== 'account' && (
+              <p
+                role="alert"
+                className="mx-auto mt-4 max-w-5xl rounded-xl border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger"
+              >
+                {sync.error}
+              </p>
+            )}
         {route.name === 'library' &&
           (state.courses.length === 0 ? (
             <LandingView onOpenDemo={handleOpenDemo} hasCourses={state.courses.length > 0} />
@@ -391,7 +471,14 @@ export default function App() {
         )}
 
         {route.name === 'account' && (
-          <AccountView user={auth.user} configured={auth.configured} />
+          <AccountView
+            user={auth.user}
+            configured={auth.configured}
+            syncStatus={sync.status}
+            syncError={sync.error}
+            lastSyncedAt={sync.lastSyncedAt}
+            onSync={sync.retry}
+          />
         )}
 
         {route.name === 'course' &&
@@ -433,8 +520,17 @@ export default function App() {
           ))}
 
         {route.name === 'notFound' && <NotFoundView />}
+          </>
+        )}
       </main>
 
+      <SyncConflictDialog
+        conflicts={accountReady ? sync.conflicts : []}
+        choices={sync.choices}
+        onChoose={sync.chooseConflict}
+        onApply={sync.applyChoices}
+        onDismiss={sync.dismissConflicts}
+      />
       <Footer />
     </div>
   );

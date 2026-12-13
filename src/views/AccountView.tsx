@@ -3,8 +3,23 @@ import type { AuthUser } from '../lib/auth';
 import { signOut } from '../lib/auth';
 import { AuthSetupCard } from '../components/AuthSetupCard';
 import { ArrowLeftIcon, ArrowRightIcon } from '../components/Icons';
+import type { CloudSyncStatus } from '../lib/useCloudSync';
 
-export function AccountView({ user, configured }: { user: AuthUser | null; configured: boolean }) {
+export function AccountView({
+  user,
+  configured,
+  syncStatus,
+  syncError,
+  lastSyncedAt,
+  onSync,
+}: {
+  user: AuthUser | null;
+  configured: boolean;
+  syncStatus: CloudSyncStatus;
+  syncError: string | null;
+  lastSyncedAt: number | null;
+  onSync: () => void;
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -40,8 +55,8 @@ export function AccountView({ user, configured }: { user: AuthUser | null; confi
         <section className="mt-8 rounded-xl border border-line bg-surface p-5 sm:p-6">
           <h2 className="font-display text-xl">Вы не вошли</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted">
-            Вход нужен только для будущей синхронизации. Сейчас библиотека хранится в этом браузере
-            и работает без аккаунта.
+            Войдите, чтобы синхронизировать курсы, прогресс, заметки и расписание между
+            устройствами. Без входа библиотека продолжит храниться только в этом браузере.
           </p>
           <a
             href="#/login"
@@ -67,10 +82,33 @@ export function AccountView({ user, configured }: { user: AuthUser | null; confi
           <section className="rounded-xl border border-line bg-surface p-5 sm:p-6">
             <h2 className="font-display text-lg">Синхронизация</h2>
             <p className="mt-2 text-sm leading-relaxed text-muted">
-              Вход уже работает, но курсы, прогресс и заметки пока остаются в браузере. Перенос
-              между устройствами включим отдельным этапом — тогда здесь появится состояние
-              синхронизации.
+              Синхронизируются курсы, отметки и результаты тестов, заметки, собственные блоки и
+              расписание. Изменения отправляются после сохранения и при возвращении в приложение.
             </p>
+            <p aria-live="polite" className="mt-3 text-xs text-muted">
+              {syncStatus === 'syncing' && 'Синхронизируем…'}
+              {syncStatus === 'synced' &&
+                `Синхронизировано${lastSyncedAt ? `: ${new Date(lastSyncedAt).toLocaleString('ru-RU')}` : ''}.`}
+              {syncStatus === 'conflict' && 'Нужен ваш выбор для конфликтующих изменений.'}
+              {syncStatus === 'error' && 'Не удалось синхронизировать изменения.'}
+              {syncStatus === 'idle' && 'Синхронизация начнётся автоматически.'}
+            </p>
+            {syncError && (
+              <p
+                role="alert"
+                className="mt-3 rounded-xl border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-sm text-danger"
+              >
+                {syncError}
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={onSync}
+              disabled={syncStatus === 'syncing'}
+              className="mt-4 rounded-lg border border-line px-4 py-2 text-sm text-ink transition hover:border-accent/50 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {syncStatus === 'syncing' ? 'Синхронизируем…' : 'Синхронизировать сейчас'}
+            </button>
             <p className="mt-3 text-xs leading-relaxed text-muted">
               Ключ OpenRouter не синхронизируется никогда: на новом устройстве его нужно ввести
               заново. Это следствие режима BYOK.
@@ -102,8 +140,7 @@ export function AccountView({ user, configured }: { user: AuthUser | null; confi
           </section>
 
           <p className="text-xs leading-relaxed text-muted">
-            Удаление аккаунта и данных появится вместе с синхронизацией — до этого в облаке хранятся
-            только почта и сессия.
+            Выход завершает сессию, но не удаляет облачные данные или локальную библиотеку.
           </p>
         </div>
       )}

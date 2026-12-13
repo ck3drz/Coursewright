@@ -355,7 +355,8 @@ export function CourseView({
             </div>
             <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-relaxed text-muted">
               <ClockIcon className="mt-0.5 h-3 w-3 shrink-0" />
-              Заметки и блоки хранятся только в браузере. Прогресс отмечен в экспорте Markdown.
+              Заметки и блоки сохраняются локально и синхронизируются при входе в аккаунт.
+              Прогресс также включён в экспорт Markdown.
             </p>
           </div>
         </aside>

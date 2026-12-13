@@ -1,0 +1,514 @@
+import type {
+  AppState,
+  Course,
+  CourseProgress,
+  CustomBlock,
+  QuizResult,
+} from '../types';
+import { emptyProgress } from './store';
+
+type SyncEntity =
+  | { kind: 'course'; key: string; courseId: string; value: Course }
+  | {
+      kind: 'progress';
+      key: string;
+      courseId: string;
+      lessonKey: string;
+      value: ProgressEntry;
+    }
+  | {
+      kind: 'courseNote';
+      key: string;
+      courseId: string;
+      value: CourseNoteEntry;
+    }
+  | {
+      kind: 'schedule';
+      key: string;
+      courseId: string;
+      lessonKey: string;
+      value: string;
+    };
+
+interface ProgressEntry {
+  done: boolean;
+  doneAt: number | null;
+  note: string | null;
+  quiz: QuizResult | null;
+}
+
+interface CourseNoteEntry {
+  note: string | null;
+  blocks: CustomBlock[];
+}
+
+export interface SyncConflict {
+  key: string;
+  kind: SyncEntity['kind'] | 'block';
+  courseId: string;
+  lessonKey?: string;
+  field?: string;
+  local: unknown;
+  remote: unknown;
+  localGuard?: unknown;
+  remoteGuard?: unknown;
+}
+
+export interface ConflictResolution {
+  side: 'local' | 'remote';
+  local: unknown;
+  remote: unknown;
+  localGuard?: unknown;
+  remoteGuard?: unknown;
+}
+
+export type ConflictResolutions = Record<string, ConflictResolution>;
+
+export interface ReconciliationResult {
+  state: AppState;
+  conflicts: SyncConflict[];
+}
+
+function equal(left: unknown, right: unknown): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+function courseContent(course: Course): unknown {
+  return {
+    schema: course.schema,
+    title: course.title,
+    goal: course.goal,
+    audience: course.audience,
+    duration: course.duration,
+    modules: course.modules,
+  };
+}
+
+function sameCourseContent(left: Course, right: Course): boolean {
+  return equal(courseContent(left), courseContent(right));
+}
+
+function entityKey(kind: SyncEntity['kind'], courseId: string, lessonKey?: string): string {
+  return JSON.stringify([kind, courseId, lessonKey ?? null]);
+}
+
+function toEntities(state: AppState): Map<string, SyncEntity> {
+  const entities = new Map<string, SyncEntity>();
+  const courseIds = new Set(state.courses.map((course) => course.id));
+
+  for (const course of state.courses) {
+    const key = entityKey('course', course.id);
+    entities.set(key, { kind: 'course', key, courseId: course.id, value: course });
+  }
+
+  for (const [courseId, progress] of Object.entries(state.progress)) {
+    if (!courseIds.has(courseId)) continue;
+    const lessonKeys = new Set([
+      ...Object.keys(progress.done),
+      ...Object.keys(progress.doneAt ?? {}),
+      ...Object.keys(progress.notes),
+      ...Object.keys(progress.quiz ?? {}),
+    ]);
+
+    for (const lessonKey of lessonKeys) {
+      const value: ProgressEntry = {
+        done: Boolean(progress.done[lessonKey]),
+        doneAt: progress.doneAt?.[lessonKey] ?? null,
+        note: progress.notes[lessonKey] ?? null,
+        quiz: progress.quiz?.[lessonKey] ?? null,
+      };
+      const key = entityKey('progress', courseId, lessonKey);
+      entities.set(key, { kind: 'progress', key, courseId, lessonKey, value });
+    }
+
+    const note = progress.courseNote?.trim() ? progress.courseNote : null;
+    const blocks = progress.blocks ?? [];
+    if (note !== null || blocks.length > 0) {
+      const key = entityKey('courseNote', courseId);
+      entities.set(key, {
+        kind: 'courseNote',
+        key,
+        courseId,
+        value: { note, blocks },
+      });
+    }
+  }
+
+  for (const [key, dueDate] of Object.entries(state.schedule)) {
+    const separator = key.indexOf('::');
+    if (separator <= 0) continue;
+    const courseId = key.slice(0, separator);
+    const lessonKey = key.slice(separator + 2);
+    if (!courseIds.has(courseId) || !lessonKey) continue;
+    const entityId = entityKey('schedule', courseId, lessonKey);
+    entities.set(entityId, {
+      kind: 'schedule',
+      key: entityId,
+      courseId,
+      lessonKey,
+      value: dueDate,
+    });
+  }
+
+  return entities;
+}
+
+function conflictKey(entity: SyncEntity, field?: string): string {
+  return field ? `${entity.key}:${field}` : entity.key;
+}
+
+function mergeValue<T>(
+  entity: SyncEntity,
+  field: string | undefined,
+  base: T | null,
+  local: T | null,
+  remote: T | null,
+  resolutions: ConflictResolutions,
+  conflicts: SyncConflict[],
+): T | null {
+  if (equal(local, remote)) return local;
+  if (equal(local, base)) return remote;
+  if (equal(remote, base)) return local;
+
+  const key = conflictKey(entity, field);
+  const resolution = resolutions[key];
+  if (
+    resolution &&
+    equal(resolution.local, local) &&
+    equal(resolution.remote, remote)
+  ) {
+    return resolution.side === 'local' ? local : remote;
+  }
+
+  conflicts.push({
+    key,
+    kind: entity.kind,
+    courseId: entity.courseId,
+    ...(entity.kind === 'progress' || entity.kind === 'schedule'
+      ? { lessonKey: entity.lessonKey }
+      : {}),
+    ...(field ? { field } : {}),
+    local,
+    remote,
+  });
+  return local;
+}
+
+function mergeProgress(
+  entity: Extract<SyncEntity, { kind: 'progress' }>,
+  base: ProgressEntry | null,
+  local: ProgressEntry | null,
+  remote: ProgressEntry | null,
+  resolutions: ConflictResolutions,
+  conflicts: SyncConflict[],
+): ProgressEntry {
+  const b = base ?? { done: false, doneAt: null, note: null, quiz: null };
+  const l = local ?? { done: false, doneAt: null, note: null, quiz: null };
+  const r = remote ?? { done: false, doneAt: null, note: null, quiz: null };
+
+  const done = mergeValue(entity, 'done', b.done, l.done, r.done, resolutions, conflicts);
+  const doneAt = mergeTimestamp(entity, b.doneAt, l.doneAt, r.doneAt, resolutions, conflicts);
+  const note = mergeValue(entity, 'note', b.note, l.note, r.note, resolutions, conflicts);
+  const quiz = mergeQuiz(entity, b.quiz, l.quiz, r.quiz, resolutions, conflicts);
+
+  return {
+    done: done ?? false,
+    doneAt,
+    note,
+    quiz,
+  };
+}
+
+function mergeTimestamp(
+  entity: SyncEntity,
+  base: number | null,
+  local: number | null,
+  remote: number | null,
+  resolutions: ConflictResolutions,
+  conflicts: SyncConflict[],
+): number | null {
+  if (equal(local, remote)) return local;
+  if (equal(local, base)) return remote;
+  if (equal(remote, base)) return local;
+  if (local !== null && remote !== null) return Math.max(local, remote);
+  return mergeValue(entity, 'doneAt', base, local, remote, resolutions, conflicts);
+}
+
+function mergeQuiz(
+  entity: SyncEntity,
+  base: QuizResult | null,
+  local: QuizResult | null,
+  remote: QuizResult | null,
+  resolutions: ConflictResolutions,
+  conflicts: SyncConflict[],
+): QuizResult | null {
+  if (equal(local, remote)) return local;
+  if (equal(local, base)) return remote;
+  if (equal(remote, base)) return local;
+  if (!local || !remote) {
+    return mergeValue(entity, 'quiz', base, local, remote, resolutions, conflicts);
+  }
+
+  const baseAttempts = base?.attempts ?? 0;
+  const lastScore = mergeValue(
+    entity,
+    'quiz.lastScore',
+    base?.lastScore ?? null,
+    local.lastScore,
+    remote.lastScore,
+    resolutions,
+    conflicts,
+  );
+  return {
+    bestScore: Math.max(local.bestScore, remote.bestScore),
+    lastScore: lastScore ?? local.lastScore,
+    attempts:
+      baseAttempts +
+      Math.max(0, local.attempts - baseAttempts) +
+      Math.max(0, remote.attempts - baseAttempts),
+    passed: local.passed || remote.passed,
+    updatedAt: Math.max(local.updatedAt, remote.updatedAt),
+  };
+}
+
+function mergeCourseNote(
+  entity: Extract<SyncEntity, { kind: 'courseNote' }>,
+  base: CourseNoteEntry | null,
+  local: CourseNoteEntry | null,
+  remote: CourseNoteEntry | null,
+  resolutions: ConflictResolutions,
+  conflicts: SyncConflict[],
+): CourseNoteEntry {
+  const note = mergeValue(
+    entity,
+    'note',
+    base?.note ?? null,
+    local?.note ?? null,
+    remote?.note ?? null,
+    resolutions,
+    conflicts,
+  );
+
+  const baseBlocks = new Map((base?.blocks ?? []).map((block) => [block.id, block]));
+  const localBlocks = new Map((local?.blocks ?? []).map((block) => [block.id, block]));
+  const remoteBlocks = new Map((remote?.blocks ?? []).map((block) => [block.id, block]));
+  const blocks: CustomBlock[] = [];
+
+  for (const id of new Set([...baseBlocks.keys(), ...localBlocks.keys(), ...remoteBlocks.keys()])) {
+    const blockEntity = { ...entity, key: `${entity.key}:block:${id}` };
+    const block = mergeValue(
+      blockEntity,
+      'block',
+      baseBlocks.get(id) ?? null,
+      localBlocks.get(id) ?? null,
+      remoteBlocks.get(id) ?? null,
+      resolutions,
+      conflicts,
+    );
+    if (block) blocks.push(block);
+  }
+
+  return { note, blocks };
+}
+
+function courseBundleChanged(
+  base: Map<string, SyncEntity>,
+  side: Map<string, SyncEntity>,
+  courseId: string,
+): boolean {
+  const courseKey = entityKey('course', courseId);
+  const baseCourse = base.get(courseKey);
+  const sideCourse = side.get(courseKey);
+  if (
+    baseCourse?.kind !== 'course' ||
+    sideCourse?.kind !== 'course' ||
+    !sameCourseContent(baseCourse.value, sideCourse.value)
+  ) {
+    return true;
+  }
+
+  return !equal(courseBundleSnapshot(base, courseId), courseBundleSnapshot(side, courseId));
+}
+
+function courseBundleSnapshot(
+  entities: Map<string, SyncEntity>,
+  courseId: string,
+): unknown[] {
+  return [...entities.values()]
+      .filter((entity) => entity.kind !== 'course' && entity.courseId === courseId)
+      .map((entity) => [entity.key, entity.value] as const)
+      .sort(([left], [right]) => left.localeCompare(right));
+}
+
+export function reconcileAppState(
+  baseState: AppState,
+  localState: AppState,
+  remoteState: AppState,
+  resolutions: ConflictResolutions = {},
+): ReconciliationResult {
+  const base = toEntities(baseState);
+  const local = toEntities(localState);
+  const remote = toEntities(remoteState);
+  const conflicts: SyncConflict[] = [];
+  const merged = new Map<string, SyncEntity>();
+  const courseDecisions = new Map<string, 'local' | 'remote'>();
+
+  const allKeys = new Set([...base.keys(), ...local.keys(), ...remote.keys()]);
+  const courseKeys = [...allKeys].filter((key) =>
+    [base, local, remote].some((entities) => entities.get(key)?.kind === 'course'),
+  );
+
+  for (const key of courseKeys) {
+    const baseEntity = base.get(key) ?? null;
+    const localEntity = local.get(key) ?? null;
+    const remoteEntity = remote.get(key) ?? null;
+    const entity = localEntity ?? remoteEntity ?? baseEntity;
+    if (entity?.kind !== 'course') continue;
+
+    const b = baseEntity?.kind === 'course' ? baseEntity.value : null;
+    const l = localEntity?.kind === 'course' ? localEntity.value : null;
+    const r = remoteEntity?.kind === 'course' ? remoteEntity.value : null;
+    const localDeletedWithChanges = b !== null && l === null && r !== null &&
+      courseBundleChanged(base, remote, entity.courseId);
+    const remoteDeletedWithChanges = b !== null && r === null && l !== null &&
+      courseBundleChanged(base, local, entity.courseId);
+    let value: Course | null;
+
+    if (localDeletedWithChanges || remoteDeletedWithChanges) {
+      const resolution = resolutions[key];
+      if (
+        resolution &&
+        equal(resolution.local, l) &&
+        equal(resolution.remote, r) &&
+        equal(resolution.localGuard, courseBundleSnapshot(local, entity.courseId)) &&
+        equal(resolution.remoteGuard, courseBundleSnapshot(remote, entity.courseId))
+      ) {
+        courseDecisions.set(entity.courseId, resolution.side);
+        value = resolution.side === 'local' ? l : r;
+      } else {
+        conflicts.push({
+          key,
+          kind: 'course',
+          courseId: entity.courseId,
+          local: l,
+          remote: r,
+          localGuard: courseBundleSnapshot(local, entity.courseId),
+          remoteGuard: courseBundleSnapshot(remote, entity.courseId),
+        });
+        courseDecisions.set(entity.courseId, 'local');
+        value = l;
+      }
+    } else if (l && r && sameCourseContent(l, r)) {
+      value = l;
+    } else {
+      value = mergeValue(entity, undefined, b, l, r, resolutions, conflicts);
+    }
+    if (value) merged.set(key, { ...entity, value });
+  }
+
+  for (const key of allKeys) {
+    const baseEntity = base.get(key) ?? null;
+    const localEntity = local.get(key) ?? null;
+    const remoteEntity = remote.get(key) ?? null;
+    const entity = localEntity ?? remoteEntity ?? baseEntity;
+    if (!entity || entity.kind === 'course') continue;
+
+    const courseDecision = courseDecisions.get(entity.courseId);
+    if (courseDecision) {
+      const chosenEntity = (courseDecision === 'local' ? local : remote).get(key);
+      if (chosenEntity) merged.set(key, chosenEntity);
+      continue;
+    }
+
+    if (entity.kind === 'progress') {
+      const value = mergeProgress(
+        entity,
+        baseEntity?.kind === 'progress' ? baseEntity.value : null,
+        localEntity?.kind === 'progress' ? localEntity.value : null,
+        remoteEntity?.kind === 'progress' ? remoteEntity.value : null,
+        resolutions,
+        conflicts,
+      );
+      if (value.done || value.doneAt !== null || value.note !== null || value.quiz !== null) {
+        merged.set(key, { ...entity, value });
+      }
+      continue;
+    }
+
+    if (entity.kind === 'courseNote') {
+      const value = mergeCourseNote(
+        entity,
+        baseEntity?.kind === 'courseNote' ? baseEntity.value : null,
+        localEntity?.kind === 'courseNote' ? localEntity.value : null,
+        remoteEntity?.kind === 'courseNote' ? remoteEntity.value : null,
+        resolutions,
+        conflicts,
+      );
+      if (value.note !== null || value.blocks.length > 0) {
+        merged.set(key, { ...entity, value });
+      }
+      continue;
+    }
+
+    const value = mergeValue(
+      entity,
+      undefined,
+      baseEntity?.kind === 'schedule' ? baseEntity.value : null,
+      localEntity?.kind === 'schedule' ? localEntity.value : null,
+      remoteEntity?.kind === 'schedule' ? remoteEntity.value : null,
+      resolutions,
+      conflicts,
+    );
+    if (value !== null) merged.set(key, { ...entity, value });
+  }
+
+  for (const [key, entity] of merged) {
+    if (entity.kind !== 'course' && !merged.has(entityKey('course', entity.courseId))) {
+      merged.delete(key);
+    }
+  }
+
+  return { state: fromEntities(merged), conflicts };
+}
+
+function fromEntities(entities: Map<string, SyncEntity>): AppState {
+  const courses: Course[] = [];
+  const progress: Record<string, CourseProgress> = {};
+  const schedule: Record<string, string> = {};
+
+  for (const entity of entities.values()) {
+    if (entity.kind === 'course') {
+      courses.push(entity.value);
+    } else if (entity.kind === 'progress') {
+      const value = entity.value;
+      const current = progress[entity.courseId] ?? emptyProgress();
+      progress[entity.courseId] = {
+        ...current,
+        done: value.done ? { ...current.done, [entity.lessonKey]: true } : current.done,
+        doneAt:
+          value.doneAt === null
+            ? current.doneAt
+            : { ...(current.doneAt ?? {}), [entity.lessonKey]: value.doneAt },
+        notes:
+          value.note === null
+            ? current.notes
+            : { ...current.notes, [entity.lessonKey]: value.note },
+        quiz:
+          value.quiz === null
+            ? current.quiz
+            : { ...(current.quiz ?? {}), [entity.lessonKey]: value.quiz },
+      };
+    } else if (entity.kind === 'courseNote') {
+      const current = progress[entity.courseId] ?? emptyProgress();
+      progress[entity.courseId] = {
+        ...current,
+        courseNote: entity.value.note ?? '',
+        blocks: entity.value.blocks,
+      };
+    } else {
+      schedule[`${entity.courseId}::${entity.lessonKey}`] = entity.value;
+    }
+  }
+
+  return { courses, progress, schedule };
+}

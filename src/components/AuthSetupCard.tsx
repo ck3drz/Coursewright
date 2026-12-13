@@ -11,7 +11,7 @@ export function AuthSetupCard() {
       <h2 className="mt-1 font-display text-xl">Аккаунты выключены</h2>
       <p className="mt-2 text-sm leading-relaxed text-muted">
         Coursewright работает и без входа: курсы, прогресс и заметки хранятся в этом браузере.
-        Чтобы включить вход и будущую синхронизацию, подключите свой проект Supabase.
+        Чтобы включить аккаунтную синхронизацию между устройствами, подключите свой проект Supabase.
       </p>
 
       <ol className="mt-4 space-y-2 text-sm leading-relaxed">

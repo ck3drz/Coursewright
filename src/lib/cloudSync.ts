@@ -1,0 +1,516 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { AppState, Course, CourseProgress, CourseBlueprint, QuizResult, CustomBlock } from '../types';
+import { emptyProgress, saveState } from './store';
+import { accountStateKey, loadSyncBase, saveSyncBase } from './syncStorage';
+import {
+  reconcileAppState,
+  type ConflictResolutions,
+  type SyncConflict,
+} from './syncReconciliation';
+import { loadSupabase } from './supabase';
+import { validateBlueprint } from './validate';
+
+type TableName = 'courses' | 'lesson_progress' | 'course_notes' | 'schedule';
+const SYNC_PAGE_SIZE = 500;
+type RawRow = Record<string, unknown> & {
+  user_id: string;
+  deleted_at: string | null;
+  updated_at?: string;
+};
+
+interface CloudRows {
+  courses: RawRow[];
+  progress: RawRow[];
+  notes: RawRow[];
+  schedule: RawRow[];
+}
+
+function isUuid(value: string): boolean {
+  return /^[\da-f]{8}-([\da-f]{4}-){3}[\da-f]{12}$/i.test(value);
+}
+
+function createUuid(): string {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {
+    const random = Math.floor(Math.random() * 16);
+    return (character === 'x' ? random : (random & 0x3) | 0x8).toString(16);
+  });
+}
+
+interface TargetRows {
+  courses: RawRow[];
+  lesson_progress: RawRow[];
+  course_notes: RawRow[];
+  schedule: RawRow[];
+}
+
+interface SyncOutcome {
+  state: AppState;
+  conflicts: SyncConflict[];
+  syncedAt: number | null;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isQuizResult(value: unknown): value is QuizResult {
+  return (
+    isRecord(value) &&
+    typeof value.bestScore === 'number' &&
+    typeof value.lastScore === 'number' &&
+    typeof value.attempts === 'number' &&
+    typeof value.passed === 'boolean' &&
+    typeof value.updatedAt === 'number'
+  );
+}
+
+function normalizeBlocks(value: unknown): CustomBlock[] {
+  if (!Array.isArray(value)) throw new Error('В облаке найден некорректный список пользовательских блоков.');
+  return value.map((block) => {
+    if (
+      !isRecord(block) ||
+      typeof block.id !== 'string' ||
+      typeof block.title !== 'string' ||
+      typeof block.content !== 'string' ||
+      typeof block.createdAt !== 'number'
+    ) {
+      throw new Error('В облаке найден повреждённый пользовательский блок. Синхронизация остановлена.');
+    }
+    return {
+      id: block.id,
+      title: block.title,
+      content: block.content,
+      createdAt: block.createdAt,
+    };
+  });
+}
+
+function throwIfError(error: { message?: string; code?: string } | null): void {
+  if (!error) return;
+  if (
+    error.code === '42703' ||
+    error.code === '42P01' ||
+    error.message?.includes('deleted_at') ||
+    error.message?.includes('client_id')
+  ) {
+    throw new Error(
+      'Схема Supabase устарела. Запустите обновлённый файл supabase/schema.sql в SQL Editor и повторите синхронизацию.',
+    );
+  }
+  if (error.code === '42501') {
+    throw new Error(
+      'Supabase отклонил доступ к данным. Проверьте владельческие RLS-политики в supabase/schema.sql; права доступа не изменены.',
+    );
+  }
+  throw new Error(error.message || 'Неизвестная ошибка Supabase.');
+}
+
+export async function fetchAllPages<T>(
+  loadPage: (from: number, to: number) => Promise<T[]>,
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += SYNC_PAGE_SIZE) {
+    const page = await loadPage(from, from + SYNC_PAGE_SIZE - 1);
+    rows.push(...page);
+    if (page.length < SYNC_PAGE_SIZE) return rows;
+  }
+}
+
+async function fetchCloudRows(client: SupabaseClient, userId: string): Promise<CloudRows> {
+  const [coursesResult, progressResult, notesResult, scheduleResult] = await Promise.all([
+    fetchAllPages(async (from, to) => {
+      const { data, error } = await client
+        .from('courses')
+        .select('id,user_id,client_id,blueprint,source,created_at,updated_at,deleted_at')
+        .eq('user_id', userId)
+        .order('id')
+        .range(from, to);
+      throwIfError(error);
+      return (data ?? []) as RawRow[];
+    }),
+    fetchAllPages(async (from, to) => {
+      const { data, error } = await client
+        .from('lesson_progress')
+        .select('user_id,course_id,lesson_key,done,done_at,note,quiz,updated_at,deleted_at')
+        .eq('user_id', userId)
+        .order('course_id')
+        .order('lesson_key')
+        .range(from, to);
+      throwIfError(error);
+      return (data ?? []) as RawRow[];
+    }),
+    fetchAllPages(async (from, to) => {
+      const { data, error } = await client
+        .from('course_notes')
+        .select('user_id,course_id,note,blocks,updated_at,deleted_at')
+        .eq('user_id', userId)
+        .order('course_id')
+        .range(from, to);
+      throwIfError(error);
+      return (data ?? []) as RawRow[];
+    }),
+    fetchAllPages(async (from, to) => {
+      const { data, error } = await client
+        .from('schedule')
+        .select('user_id,course_id,lesson_key,due_date,updated_at,deleted_at')
+        .eq('user_id', userId)
+        .order('course_id')
+        .order('lesson_key')
+        .range(from, to);
+      throwIfError(error);
+      return (data ?? []) as RawRow[];
+    }),
+  ]);
+  return {
+    courses: coursesResult,
+    progress: progressResult,
+    notes: notesResult,
+    schedule: scheduleResult,
+  };
+}
+
+function dateToNumber(value: unknown): number | undefined {
+  if (typeof value !== 'string') return undefined;
+  const date = Date.parse(value);
+  return Number.isNaN(date) ? undefined : date;
+}
+
+function cloudRowsToState(rows: CloudRows): AppState {
+  const activeCourses = rows.courses.filter((row) => row.deleted_at === null);
+  const localCourseIdByCloudId = new Map<string, string>();
+  for (const row of rows.courses) {
+    if (typeof row.id !== 'string' || typeof row.client_id !== 'string' || !row.client_id) {
+      throw new Error('В облаке найден курс без исходного ID. Синхронизация остановлена.');
+    }
+    localCourseIdByCloudId.set(row.id, row.client_id);
+  }
+  const activeCourseIds = new Set(
+    activeCourses.map((row) => localCourseIdByCloudId.get(String(row.id)) ?? String(row.id)),
+  );
+  const courses: Course[] = activeCourses.map((row) => {
+    if (!isRecord(row.blueprint) || typeof row.id !== 'string') {
+      throw new Error('В облаке найден повреждённый курс. Синхронизация остановлена без перезаписи данных.');
+    }
+    const parsed = validateBlueprint(row.blueprint);
+    if (!parsed.ok) {
+      throw new Error(
+        `Курс из облака «${String(row.blueprint.title ?? row.id)}» повреждён: ${parsed.issues
+          .slice(0, 3)
+          .map((issue) => `${issue.path}: ${issue.message}`)
+          .join('; ')}`,
+      );
+    }
+    const blueprint = parsed.course;
+    return {
+      ...blueprint,
+      id: localCourseIdByCloudId.get(row.id) ?? row.id,
+      createdAt: dateToNumber(row.created_at) ?? 0,
+      source: row.source === 'demo' ? 'demo' : 'import',
+    };
+  });
+  const progress: Record<string, CourseProgress> = {};
+
+  for (const row of rows.progress) {
+    const courseId =
+      localCourseIdByCloudId.get(String(row.course_id)) ?? String(row.course_id);
+    if (!activeCourseIds.has(courseId) || row.deleted_at !== null) continue;
+    const lessonKey = String(row.lesson_key);
+    const current = progress[courseId] ?? emptyProgress();
+    if (row.quiz !== null && row.quiz !== undefined && !isQuizResult(row.quiz)) {
+      throw new Error('В облаке найден повреждённый результат теста. Синхронизация остановлена.');
+    }
+    const quiz = isQuizResult(row.quiz) ? row.quiz : null;
+    const doneAt = dateToNumber(row.done_at);
+    if (row.done_at !== null && row.done_at !== undefined && doneAt === undefined) {
+      throw new Error('В облаке найдена некорректная дата прогресса. Синхронизация остановлена.');
+    }
+    progress[courseId] = {
+      ...current,
+      done: row.done === true ? { ...current.done, [lessonKey]: true } : current.done,
+      ...(doneAt === undefined
+        ? {}
+        : { doneAt: { ...(current.doneAt ?? {}), [lessonKey]: doneAt } }),
+      ...(typeof row.note === 'string' && row.note.trim()
+        ? { notes: { ...current.notes, [lessonKey]: row.note } }
+        : {}),
+      ...(quiz ? { quiz: { ...(current.quiz ?? {}), [lessonKey]: quiz } } : {}),
+    };
+  }
+
+  for (const row of rows.notes) {
+    const courseId =
+      localCourseIdByCloudId.get(String(row.course_id)) ?? String(row.course_id);
+    if (!activeCourseIds.has(courseId) || row.deleted_at !== null) continue;
+    const current = progress[courseId] ?? emptyProgress();
+    progress[courseId] = {
+      ...current,
+      courseNote: typeof row.note === 'string' ? row.note : '',
+      blocks: normalizeBlocks(row.blocks),
+    };
+  }
+
+  const schedule: Record<string, string> = {};
+  for (const row of rows.schedule) {
+    const courseId =
+      localCourseIdByCloudId.get(String(row.course_id)) ?? String(row.course_id);
+    if (!activeCourseIds.has(courseId) || row.deleted_at !== null) continue;
+    if (typeof row.lesson_key === 'string' && typeof row.due_date === 'string') {
+      schedule[`${courseId}::${row.lesson_key}`] = row.due_date.slice(0, 10);
+    }
+  }
+
+  return { courses, progress, schedule };
+}
+
+function blueprintOf(course: Course): CourseBlueprint {
+  return {
+    schema: course.schema,
+    title: course.title,
+    goal: course.goal,
+    audience: course.audience,
+    duration: course.duration,
+    modules: course.modules,
+  };
+}
+
+function stateToRows(state: AppState, userId: string, remoteCourses: RawRow[]): TargetRows {
+  const courseIds = new Set(state.courses.map((course) => course.id));
+  const cloudIdByClientId = new Map(
+    remoteCourses.map((row) => [
+      typeof row.client_id === 'string' ? row.client_id : String(row.id),
+      String(row.id),
+    ]),
+  );
+  for (const course of state.courses) {
+    if (!cloudIdByClientId.has(course.id)) {
+      cloudIdByClientId.set(course.id, isUuid(course.id) ? course.id : createUuid());
+    }
+  }
+  const courses: RawRow[] = state.courses.map((course) => ({
+    id: cloudIdByClientId.get(course.id)!,
+    user_id: userId,
+    client_id: course.id,
+    blueprint: blueprintOf(course),
+    source: course.source,
+    created_at: new Date(course.createdAt).toISOString(),
+    deleted_at: null,
+  }));
+  const progress: RawRow[] = [];
+
+  for (const [courseId, value] of Object.entries(state.progress)) {
+    if (!courseIds.has(courseId)) continue;
+    const lessonKeys = new Set([
+      ...Object.keys(value.done),
+      ...Object.keys(value.doneAt ?? {}),
+      ...Object.keys(value.notes),
+      ...Object.keys(value.quiz ?? {}),
+    ]);
+    for (const lessonKey of lessonKeys) {
+      progress.push({
+        user_id: userId,
+        course_id: cloudIdByClientId.get(courseId)!,
+        lesson_key: lessonKey,
+        done: Boolean(value.done[lessonKey]),
+        done_at: value.doneAt?.[lessonKey]
+          ? new Date(value.doneAt[lessonKey]).toISOString()
+          : null,
+        note: value.notes[lessonKey] ?? null,
+        quiz: value.quiz?.[lessonKey] ?? null,
+        deleted_at: null,
+      });
+    }
+  }
+
+  const notes: RawRow[] = [];
+  for (const [courseId, value] of Object.entries(state.progress)) {
+    if (!courseIds.has(courseId)) continue;
+    const note = value.courseNote?.trim() ? value.courseNote : null;
+    const blocks = value.blocks ?? [];
+    if (note === null && blocks.length === 0) continue;
+    notes.push({
+      user_id: userId,
+      course_id: cloudIdByClientId.get(courseId)!,
+      note,
+      blocks,
+      deleted_at: null,
+    });
+  }
+
+  const schedule: RawRow[] = [];
+  for (const [key, dueDate] of Object.entries(state.schedule)) {
+    const separator = key.indexOf('::');
+    if (separator <= 0) continue;
+    const courseId = key.slice(0, separator);
+    const lessonKey = key.slice(separator + 2);
+    if (!courseIds.has(courseId) || !lessonKey) continue;
+    schedule.push({
+      user_id: userId,
+      course_id: cloudIdByClientId.get(courseId)!,
+      lesson_key: lessonKey,
+      due_date: dueDate,
+      deleted_at: null,
+    });
+  }
+
+  return { courses, lesson_progress: progress, course_notes: notes, schedule };
+}
+
+function rowKey(table: TableName, row: RawRow): string {
+  if (table === 'courses') return String(row.id);
+  if (table === 'course_notes') return String(row.course_id);
+  return `${String(row.course_id)}::${String(row.lesson_key)}`;
+}
+
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
+  if (!isRecord(value)) return JSON.stringify(value) ?? 'undefined';
+  return `{${Object.keys(value)
+    .filter((key) => key !== 'updated_at' && key !== 'deleted_at')
+    .sort()
+    .map((key) => `${JSON.stringify(key)}:${canonical(value[key])}`)
+    .join(',')}}`;
+}
+
+function matchesPayload(remote: RawRow, target: RawRow): boolean {
+  if (remote.deleted_at !== null) return false;
+  if (typeof remote.created_at === 'string' && typeof target.created_at === 'string') {
+    if (Date.parse(remote.created_at) !== Date.parse(target.created_at)) return false;
+  }
+  if (typeof remote.done_at === 'string' && typeof target.done_at === 'string') {
+    if (Date.parse(remote.done_at) !== Date.parse(target.done_at)) return false;
+  }
+  const remoteNormalized = { ...remote };
+  const targetNormalized = { ...target };
+  if ('created_at' in remoteNormalized) {
+    remoteNormalized.created_at = dateToNumber(remoteNormalized.created_at) ?? null;
+    targetNormalized.created_at = dateToNumber(targetNormalized.created_at) ?? null;
+  }
+  if ('done_at' in remoteNormalized) {
+    remoteNormalized.done_at = dateToNumber(remoteNormalized.done_at) ?? null;
+    targetNormalized.done_at = dateToNumber(targetNormalized.done_at) ?? null;
+  }
+  return canonical(remoteNormalized) === canonical(targetNormalized);
+}
+
+async function updateRow(
+  client: SupabaseClient,
+  table: TableName,
+  userId: string,
+  row: RawRow,
+  patch: RawRow,
+): Promise<void> {
+  if (typeof row.updated_at !== 'string') {
+    throw new Error('В облачной записи отсутствует версия обновления. Ничего не перезаписано.');
+  }
+  let query = client
+    .from(table)
+    .update(patch)
+    .eq('user_id', userId)
+    .eq('updated_at', row.updated_at);
+  const keys =
+    table === 'courses'
+      ? ['id']
+      : table === 'course_notes'
+        ? ['course_id']
+        : ['course_id', 'lesson_key'];
+  for (const key of keys) query = query.eq(key, row[key]);
+  const { data, error } = await query.select('updated_at');
+  throwIfError(error);
+  if (!data || data.length !== 1) {
+    throw new Error('Данные в облаке изменились во время синхронизации. Ничего не перезаписано; повторите попытку.');
+  }
+}
+
+async function insertRow(
+  client: SupabaseClient,
+  table: TableName,
+  row: RawRow,
+): Promise<void> {
+  const { error } = await client.from(table).insert(row);
+  throwIfError(error);
+}
+
+async function applyTable(
+  client: SupabaseClient,
+  table: TableName,
+  userId: string,
+  remoteRows: RawRow[],
+  targetRows: RawRow[],
+): Promise<void> {
+  const remoteByKey = new Map(remoteRows.map((row) => [rowKey(table, row), row]));
+  const targetByKey = new Map(targetRows.map((row) => [rowKey(table, row), row]));
+  const allKeys = new Set([...remoteByKey.keys(), ...targetByKey.keys()]);
+
+  for (const key of allKeys) {
+    const remote = remoteByKey.get(key);
+    const target = targetByKey.get(key);
+    if (remote && !target) {
+      if (remote.deleted_at === null) {
+        await updateRow(client, table, userId, remote, {
+          deleted_at: new Date().toISOString(),
+        } as RawRow);
+      }
+      continue;
+    }
+    if (!target) continue;
+    if (!remote) {
+      await insertRow(client, table, target);
+      continue;
+    }
+    if (matchesPayload(remote, target)) continue;
+    await updateRow(client, table, userId, remote, target);
+  }
+}
+
+async function writeCloudState(
+  client: SupabaseClient,
+  userId: string,
+  remote: CloudRows,
+  target: AppState,
+): Promise<void> {
+  const targetRows = stateToRows(target, userId, remote.courses);
+  await applyTable(client, 'courses', userId, remote.courses, targetRows.courses);
+  await applyTable(client, 'lesson_progress', userId, remote.progress, targetRows.lesson_progress);
+  await applyTable(client, 'course_notes', userId, remote.notes, targetRows.course_notes);
+  await applyTable(client, 'schedule', userId, remote.schedule, targetRows.schedule);
+}
+
+function formatSyncError(cause: unknown): Error {
+  if (cause instanceof Error && cause.message.startsWith('Схема Supabase')) return cause;
+  if (cause instanceof Error && cause.message.startsWith('Данные в облаке изменились')) return cause;
+  const text = cause instanceof Error ? cause.message : String(cause);
+  const lower = text.toLowerCase();
+  if (lower.includes('failed to fetch') || lower.includes('network')) {
+    return new Error('Не удалось связаться с Supabase. Проверьте подключение к интернету и повторите синхронизацию.');
+  }
+  return new Error(`Не удалось синхронизировать данные с Supabase: ${text}`);
+}
+
+export async function syncAccountState(
+  userId: string,
+  localState: AppState,
+  resolutions: ConflictResolutions = {},
+): Promise<SyncOutcome> {
+  try {
+    const client = await loadSupabase();
+    if (!client) throw new Error('Supabase не настроен. Проверьте VITE_SUPABASE_URL и VITE_SUPABASE_ANON_KEY.');
+
+    const [baseState, remoteRows] = await Promise.all([
+      Promise.resolve(loadSyncBase(userId)),
+      fetchCloudRows(client, userId),
+    ]);
+    const remoteState = cloudRowsToState(remoteRows);
+    const result = reconcileAppState(baseState ?? { courses: [], progress: {}, schedule: {} }, localState, remoteState, resolutions);
+    if (result.conflicts.length > 0) {
+      return { state: localState, conflicts: result.conflicts, syncedAt: null };
+    }
+
+    saveState(result.state, undefined, accountStateKey(userId));
+    await writeCloudState(client, userId, remoteRows, result.state);
+    saveSyncBase(userId, result.state);
+    return { state: result.state, conflicts: [], syncedAt: Date.now() };
+  } catch (cause) {
+    throw formatSyncError(cause);
+  }
+}

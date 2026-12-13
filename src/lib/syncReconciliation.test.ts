@@ -1,0 +1,167 @@
+import { describe, expect, it } from 'vitest';
+import { demoBlueprint } from '../data/demo';
+import { createCourse, emptyProgress } from './store';
+import { reconcileAppState, type ConflictResolutions } from './syncReconciliation';
+import type { AppState, Course } from '../types';
+
+function state(course?: Course): AppState {
+  return {
+    courses: course ? [course] : [],
+    progress: course ? { [course.id]: emptyProgress() } : {},
+    schedule: {},
+  };
+}
+
+describe('reconcileAppState', () => {
+  it('keeps non-conflicting courses from both devices', () => {
+    const localCourse = createCourse(demoBlueprint, 'import');
+    const remoteCourse = createCourse(demoBlueprint, 'import');
+
+    const result = reconcileAppState(state(), state(localCourse), state(remoteCourse));
+
+    expect(result.conflicts).toEqual([]);
+    expect(result.state.courses.map((course) => course.id).sort()).toEqual(
+      [localCourse.id, remoteCourse.id].sort(),
+    );
+  });
+
+  it('requires an explicit choice when the same course ID has different content', () => {
+    const localCourse = createCourse(demoBlueprint, 'import');
+    const remoteCourse = structuredClone(localCourse);
+    remoteCourse.title = 'Другая версия';
+    const base = state();
+    const local = state(localCourse);
+    const remote = state(remoteCourse);
+
+    const unresolved = reconcileAppState(base, local, remote);
+    expect(unresolved.conflicts).toHaveLength(1);
+    expect(unresolved.conflicts[0].kind).toBe('course');
+
+    const resolutions: ConflictResolutions = {
+      [unresolved.conflicts[0].key]: {
+        side: 'remote',
+        local: unresolved.conflicts[0].local,
+        remote: unresolved.conflicts[0].remote,
+      },
+    };
+    const resolved = reconcileAppState(base, local, remote, resolutions);
+
+    expect(resolved.conflicts).toEqual([]);
+    expect(resolved.state.courses[0].title).toBe(remoteCourse.title);
+  });
+
+  it('combines compatible lesson progress and keeps divergent notes and dates unresolved', () => {
+    const course = createCourse(demoBlueprint, 'import');
+    const base = state(course);
+    base.progress[course.id].doneAt = { '0.0': 1 };
+    base.progress[course.id].quiz!['0.0'] = {
+      bestScore: 50,
+      lastScore: 50,
+      attempts: 1,
+      passed: false,
+      updatedAt: 1,
+    };
+    const local = structuredClone(base);
+    local.progress[course.id].done['0.0'] = true;
+    local.progress[course.id].doneAt!['0.0'] = 2;
+    local.progress[course.id].notes['0.0'] = 'Локальная заметка';
+    local.progress[course.id].quiz!['0.0'] = {
+      bestScore: 70,
+      lastScore: 70,
+      attempts: 2,
+      passed: false,
+      updatedAt: 2,
+    };
+    local.schedule[`${course.id}::0.0`] = '2026-12-15';
+
+    const remote = structuredClone(base);
+    remote.progress[course.id].done['0.0'] = true;
+    remote.progress[course.id].doneAt!['0.0'] = 3;
+    remote.progress[course.id].notes['0.0'] = 'Облачная заметка';
+    remote.progress[course.id].quiz!['0.0'] = {
+      bestScore: 80,
+      lastScore: 70,
+      attempts: 2,
+      passed: true,
+      updatedAt: 3,
+    };
+    remote.schedule[`${course.id}::0.0`] = '2026-12-16';
+
+    const result = reconcileAppState(base, local, remote);
+
+    expect(result.state.progress[course.id].done['0.0']).toBe(true);
+    expect(result.state.progress[course.id].doneAt!['0.0']).toBe(3);
+    expect(result.state.progress[course.id].quiz!['0.0']).toMatchObject({
+      bestScore: 80,
+      lastScore: 70,
+      attempts: 3,
+      passed: true,
+    });
+    expect(result.conflicts.map((conflict) => conflict.kind)).toContain('progress');
+    expect(result.conflicts.map((conflict) => conflict.kind)).toContain('schedule');
+    expect(result.conflicts).toHaveLength(2);
+  });
+
+  it('does not apply a stale conflict choice after either side changes', () => {
+    const localCourse = createCourse(demoBlueprint, 'import');
+    const remoteCourse = structuredClone(localCourse);
+    remoteCourse.title = 'Облако';
+    const local = state(localCourse);
+    const remote = state(remoteCourse);
+    const conflict = reconcileAppState(state(), local, remote).conflicts[0];
+    const resolutions: ConflictResolutions = {
+      [conflict.key]: {
+        side: 'remote',
+        local: conflict.local,
+        remote: conflict.remote,
+      },
+    };
+    const changedRemote = structuredClone(remote);
+    changedRemote.courses[0].title = 'Новое облачное изменение';
+
+    const result = reconcileAppState(state(), local, changedRemote, resolutions);
+
+    expect(result.conflicts).toHaveLength(1);
+    expect(result.state.courses[0].title).toBe(localCourse.title);
+  });
+
+  it('requires a choice before deleting a course with changed data and detects stale choices', () => {
+    const course = createCourse(demoBlueprint, 'import');
+    const base = state(course);
+    base.progress[course.id].notes['0.0'] = 'Исходная заметка';
+    const local = structuredClone(base);
+    local.progress[course.id].notes['0.0'] = 'Новое локальное изменение';
+    const remote = state();
+
+    const unresolved = reconcileAppState(base, local, remote);
+    expect(unresolved.conflicts).toHaveLength(1);
+    const conflict = unresolved.conflicts[0];
+    expect(conflict.kind).toBe('course');
+
+    const localChoice: ConflictResolutions = {
+      [conflict.key]: {
+        side: 'local',
+        local: conflict.local,
+        remote: conflict.remote,
+        localGuard: conflict.localGuard,
+        remoteGuard: conflict.remoteGuard,
+      },
+    };
+    const keptLocal = reconcileAppState(base, local, remote, localChoice);
+    expect(keptLocal.conflicts).toEqual([]);
+    expect(keptLocal.state.courses).toHaveLength(1);
+    expect(keptLocal.state.progress[course.id].notes['0.0']).toBe('Новое локальное изменение');
+
+    const remoteChoice: ConflictResolutions = {
+      [conflict.key]: { ...localChoice[conflict.key], side: 'remote' },
+    };
+    const keptRemote = reconcileAppState(base, local, remote, remoteChoice);
+    expect(keptRemote.conflicts).toEqual([]);
+    expect(keptRemote.state.courses).toEqual([]);
+    expect(keptRemote.state.progress).toEqual({});
+
+    const changedLocal = structuredClone(local);
+    changedLocal.progress[course.id].notes['0.0'] = 'Изменилось после выбора';
+    expect(reconcileAppState(base, changedLocal, remote, localChoice).conflicts).toHaveLength(1);
+  });
+});
