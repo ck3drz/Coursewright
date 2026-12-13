@@ -123,7 +123,7 @@ server {
 4. Локально: скопируйте `.env.example` в `.env.local` и заполните обе переменные. `.env.local` в `.gitignore`.
 5. **Authentication → URL Configuration**: в `Redirect URLs` добавьте адреса возврата — `http://localhost:5173/` и `https://<user>.github.io/Coursewright/` (со слэшем на конце, без `#`). В `Site URL` укажите основной адрес.
 6. **Authentication → Providers**: включите Email (magic link). Для Google: создайте OAuth-клиент в Google Cloud, redirect URI `https://<project>.supabase.co/auth/v1/callback`, затем включите провайдер в Supabase и вставьте Client ID/Secret.
-7. Для GitHub Pages добавьте `VITE_SUPABASE_URL` и `VITE_SUPABASE_ANON_KEY` в **Settings → Secrets and variables → Actions → New repository secret**: `deploy-pages.yml` передаёт их в сборку.
+7. Для GitHub Pages добавьте `VITE_SUPABASE_URL` и `VITE_SUPABASE_ANON_KEY` в **Settings → Secrets and variables → Actions → New repository secret**: `deploy-pages.yml` передаёт их в сборку. На Netlify, Vercel и Cloudflare Pages те же две переменные задаются в настройках проекта (это переменные сборки, а не секреты сервера).
 
 Проверка: `pnpm dev`, открыть `#/account` → «Войти» → ввести почту → перейти по ссылке из письма. Адрес вернётся на `http://localhost:5173/` с `?code=...`, SDK обменяет его на сессию и очистит query.
 
