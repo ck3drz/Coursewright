@@ -383,7 +383,7 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
                 placeholder="sk-or-v1-..."
                 autoComplete="off"
                 disabled={isBusy}
-                className="mt-1.5 w-full rounded-xl bg-[#111111] px-3 py-2 font-mono text-xs text-[#f2f2f2] placeholder:text-subtle focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:opacity-60"
+                className="mt-1.5 w-full rounded-xl bg-[#111111] px-3 py-2 font-mono text-xs text-[#f2f2f2] placeholder:text-[#f2f2f2]/40 focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:opacity-60"
               />
             </label>
             <a
@@ -410,7 +410,7 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
                   saveAiSettings({ ...settings, model: event.currentTarget.value })
                 }
                 disabled={isBusy}
-                className="mt-1.5 w-full rounded-xl bg-[#111111] px-3 py-2 font-mono text-xs text-[#f2f2f2] placeholder:text-subtle focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:opacity-60"
+                className="mt-1.5 w-full rounded-xl bg-[#111111] px-3 py-2 font-mono text-xs text-[#f2f2f2] placeholder:text-[#f2f2f2]/40 focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:opacity-60"
               />
               <datalist id="openrouter-models">
                 {FREE_MODEL_SUGGESTIONS.map((model) => (
