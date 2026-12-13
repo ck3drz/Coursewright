@@ -45,7 +45,7 @@ export function AccountView({ user, configured }: { user: AuthUser | null; confi
           </p>
           <a
             href="#/login"
-            className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white transition hover:bg-accent-strong"
+            className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-on-accent transition hover:bg-accent-strong"
           >
             Войти
             <ArrowRightIcon className="h-3.5 w-3.5" />

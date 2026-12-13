@@ -51,7 +51,7 @@ function HeroPreview() {
               <span
                 className={[
                   'flex items-center justify-center rounded-full border',
-                  lesson.done ? 'border-accent bg-accent text-white' : 'border-line text-transparent',
+                  lesson.done ? 'border-accent bg-accent text-on-accent' : 'border-line text-transparent',
                 ].join(' ')}
                 style={{ width: 18, height: 18 }}
               >
@@ -108,7 +108,7 @@ export function LandingView({
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <a
                 href="#/import"
-                className="inline-flex items-center gap-2 rounded-lg bg-accent px-5 py-2.5 text-sm font-medium text-white transition hover:bg-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2"
+                className="inline-flex items-center gap-2 rounded-lg bg-accent px-5 py-2.5 text-sm font-medium text-on-accent transition hover:bg-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2"
               >
                 Импортировать курс
                 <ArrowRightIcon className="h-4 w-4" />

@@ -62,7 +62,7 @@ function NotFoundView({ message }: { message?: string }) {
       </p>
       <a
         href="#/"
-        className="mt-6 inline-flex rounded-lg bg-accent px-5 py-2.5 text-sm font-medium text-white transition hover:bg-accent-strong"
+        className="mt-6 inline-flex rounded-lg bg-accent px-5 py-2.5 text-sm font-medium text-on-accent transition hover:bg-accent-strong"
       >
         На главную
       </a>

@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import type { Route } from '../types';
 import type { AuthUser } from '../lib/auth';
+import { applyTheme, writeStoredTheme, type ThemeName } from '../lib/theme';
 import { Logo } from './Logo';
 
 function linkClass(active: boolean): string {
@@ -19,6 +21,16 @@ export function Header({
   authEnabled?: boolean;
 }) {
   const inLibrary = route.name === 'library' || route.name === 'course' || route.name === 'lesson';
+  const [theme, setTheme] = useState<ThemeName>(() =>
+    document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
+  );
+  const nextTheme: ThemeName = theme === 'dark' ? 'light' : 'dark';
+
+  function toggleTheme() {
+    applyTheme(nextTheme);
+    writeStoredTheme(nextTheme);
+    setTheme(nextTheme);
+  }
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-surface">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 px-5 sm:flex-nowrap sm:px-8">
@@ -33,7 +45,7 @@ export function Header({
 
         <a
           href="#/import"
-          className="order-2 inline-flex min-h-11 items-center rounded-lg bg-accent px-3.5 text-sm font-medium text-white transition hover:bg-accent-strong sm:order-3"
+          className="order-2 inline-flex min-h-11 items-center rounded-lg bg-accent px-3.5 text-sm font-medium text-on-accent transition hover:bg-accent-strong sm:order-3"
         >
           Добавить курс
         </a>
@@ -57,6 +69,14 @@ export function Header({
           <a href="#/about" className={linkClass(route.name === 'about')} aria-current={route.name === 'about' ? 'page' : undefined}>
             О проекте
           </a>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className={`${linkClass(false)} cursor-pointer`}
+            aria-label={nextTheme === 'dark' ? 'Включить тёмную тему' : 'Включить светлую тему'}
+          >
+            {nextTheme === 'dark' ? 'Тёмная тема' : 'Светлая тема'}
+          </button>
           {authEnabled && (
             <a
               href="#/account"

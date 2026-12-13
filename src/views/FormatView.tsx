@@ -121,7 +121,7 @@ export function FormatView() {
           <CopyButton text={SAMPLE} />
         </div>
         <div className="mt-4 overflow-hidden rounded-xl bg-[#111111]">
-          <div className="flex items-center justify-between border-b border-white/10 px-4 py-2 text-[10px] text-white/50">
+          <div className="flex items-center justify-between border-b border-white/10 px-4 py-2 text-[10px] text-on-accent/50">
             <span>course.json</span>
             <span>JSON</span>
           </div>

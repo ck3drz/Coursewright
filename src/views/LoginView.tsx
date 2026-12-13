@@ -81,7 +81,7 @@ export function LoginView({ user, configured }: { user: AuthUser | null; configu
             <div className="mt-4 flex flex-wrap gap-2">
               <a
                 href="#/account"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white transition hover:bg-accent-strong"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-on-accent transition hover:bg-accent-strong"
               >
                 Аккаунт
                 <ArrowRightIcon className="h-3.5 w-3.5" />
@@ -118,7 +118,7 @@ export function LoginView({ user, configured }: { user: AuthUser | null; configu
               <button
                 type="submit"
                 disabled={status === 'sending'}
-                className="w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-white transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-60"
+                className="w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-on-accent transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {status === 'sending' ? 'Отправляем…' : 'Прислать ссылку для входа'}
               </button>

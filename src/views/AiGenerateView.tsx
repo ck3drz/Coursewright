@@ -502,7 +502,7 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
               type="button"
               onClick={() => void handleSkeleton()}
               disabled={isBusy || !topic.trim() || !settings.apiKey.trim()}
-              className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-accent px-5 py-2.5 text-sm font-medium text-white transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
+              className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-accent px-5 py-2.5 text-sm font-medium text-on-accent transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
             >
               {busy === 'skeleton' ? (
                 'Собираю каркас…'
@@ -755,7 +755,7 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
                   type="button"
                   onClick={() => void handleGenerateAll()}
                   disabled={isBusy}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-medium text-on-accent transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
                 >
                   <SparkIcon className="h-3.5 w-3.5" />
                   {busy === 'lessons' ? 'Генерирую…' : 'Заполнить пустые уроки'}

@@ -217,7 +217,7 @@ export function MonthCalendar({
                   className={[
                     'flex h-6 w-6 items-center justify-center rounded-full text-[11px] tabular-nums',
                     active
-                      ? 'bg-accent font-medium text-white'
+                      ? 'bg-accent font-medium text-on-accent'
                       : day.isToday
                         ? 'text-accent ring-1 ring-accent/40'
                         : day.isPast
@@ -304,7 +304,7 @@ export function MonthCalendar({
                       className={[
                         'flex h-6 w-6 shrink-0 items-center justify-center rounded-full border',
                         item.done
-                          ? 'border-accent bg-accent text-white'
+                          ? 'border-accent bg-accent text-on-accent'
                           : 'border-line text-transparent',
                       ].join(' ')}
                     >

@@ -28,7 +28,7 @@ export function PromptCard() {
           onClick={() => setTab('skeleton')}
           className={[
             'rounded-full px-3 py-1.5 text-xs font-medium transition',
-            tab === 'skeleton' ? 'bg-accent text-white' : 'text-muted hover:text-ink',
+            tab === 'skeleton' ? 'bg-accent text-on-accent' : 'text-muted hover:text-ink',
           ].join(' ')}
         >
           Каркас
@@ -38,7 +38,7 @@ export function PromptCard() {
           onClick={() => setTab('full')}
           className={[
             'rounded-full px-3 py-1.5 text-xs font-medium transition',
-            tab === 'full' ? 'bg-accent text-white' : 'text-muted hover:text-ink',
+            tab === 'full' ? 'bg-accent text-on-accent' : 'text-muted hover:text-ink',
           ].join(' ')}
         >
           Весь курс
