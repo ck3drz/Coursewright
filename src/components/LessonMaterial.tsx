@@ -259,7 +259,7 @@ export function LessonMaterial({
                   placeholder="sk-or-v1-..."
                   autoComplete="off"
                   disabled={aiBusy}
-                  className="mt-1 w-full rounded-xl border border-line bg-paper/60 px-3 py-2 font-mono text-[11px] text-ink placeholder:text-muted/60 focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:opacity-60"
+                  className="mt-1 w-full rounded-xl bg-[#111111] px-3 py-2 font-mono text-[11px] text-[#f2f2f2] placeholder:text-subtle focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:opacity-60"
                 />
               </label>
               <label className="block">
@@ -275,7 +275,7 @@ export function LessonMaterial({
                     saveAiSettings({ ...aiSettings, model: event.currentTarget.value })
                   }
                   disabled={aiBusy}
-                  className="mt-1 w-full rounded-xl border border-line bg-paper/60 px-3 py-2 font-mono text-[11px] text-ink placeholder:text-muted/60 focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:opacity-60"
+                  className="mt-1 w-full rounded-xl bg-[#111111] px-3 py-2 font-mono text-[11px] text-[#f2f2f2] placeholder:text-subtle focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:opacity-60"
                 />
                 <datalist id="lesson-openrouter-models">
                   {FREE_MODEL_SUGGESTIONS.map((model) => (
@@ -359,7 +359,7 @@ export function LessonMaterial({
                 <summary className="cursor-pointer select-none hover:text-ink">
                   Посмотреть промпт
                 </summary>
-                <pre className="mt-2 max-h-56 overflow-auto rounded-lg border border-line bg-paper/70 p-3 font-mono text-[10px] leading-relaxed whitespace-pre-wrap text-ink/80">
+                <pre className="mt-2 max-h-56 overflow-auto rounded-lg bg-[#111111] p-3 font-mono text-[10px] text-[#f2f2f2] leading-relaxed whitespace-pre-wrap text-ink/80">
                   {prompt}
                 </pre>
               </details>
@@ -380,7 +380,7 @@ export function LessonMaterial({
               rows={6}
               spellCheck={false}
               placeholder={'{\n  "title": "…",\n  "content": "## …"\n}\n\nили просто текст урока в Markdown'}
-              className="mt-2 w-full resize-y rounded-xl border border-line bg-paper/60 p-3 font-mono text-[11px] leading-relaxed text-ink placeholder:text-muted/60 focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15"
+              className="mt-2 w-full resize-y rounded-xl bg-[#111111] p-3 font-mono text-[11px] leading-relaxed text-[#f2f2f2] placeholder:text-subtle focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15"
             />
           </div>
         </div>
