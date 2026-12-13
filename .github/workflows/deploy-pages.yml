@@ -20,6 +20,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # Явная ветка и полная история: checkout не будет добирать коммит
+          # отдельным fetch по SHA, если ветка успела сдвинуться.
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
