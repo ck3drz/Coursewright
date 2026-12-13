@@ -34,6 +34,9 @@ export function Header({
           <a href="#/schedule" className={`hidden sm:inline ${linkClass(route.name === 'schedule')}`}>
             Расписание
           </a>
+          <a href="#/ai" className={`hidden sm:inline ${linkClass(route.name === 'ai')}`}>
+            AI
+          </a>
           <a href="#/format" className={`hidden md:inline ${linkClass(route.name === 'format')}`}>
             Формат
           </a>
