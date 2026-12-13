@@ -127,6 +127,9 @@ server {
    - **Ссылку из письма открывайте в том же браузере**, где запрашивали вход: PKCE-проверка хранится в `localStorage`, в другом браузере вернётся ошибка обмена кода. Сама ссылка одноразовая и живёт час.
    - В Google Cloud в режиме **Testing** войти могут только добавленные test users; чтобы пустить всех, опубликуйте приложение (для scopes `openid`, `email`, `profile` проверка не требуется).
 7. Для GitHub Pages добавьте `VITE_SUPABASE_URL` и `VITE_SUPABASE_ANON_KEY` в **Settings → Secrets and variables → Actions → New repository secret**: `deploy-pages.yml` передаёт их в сборку. На Netlify, Vercel и Cloudflare Pages те же две переменные задаются в настройках проекта (это переменные сборки, а не секреты сервера).
+   - Нужны именно **repository secrets**: job `build` не использует environment `github-pages`, поэтому environment-секреты до сборки не дойдут и сайт соберётся без аккаунтов. Альтернатива — **Variables** (`vars.*`), но тогда в workflow надо заменить `secrets` на `vars`.
+   - Добавление секрета само по себе не пересобирает сайт: нужен новый push в `master` или **Re-run all jobs** у «Deploy to GitHub Pages».
+   - Проверка: `#/login` показывает форму, а не карточку «Аккаунты выключены». Ключ всё равно попадёт в JS-бандл — это нормально, строки защищает RLS.
 
 Проверка: `pnpm dev`, открыть `#/account` → «Войти» → ввести почту → перейти по ссылке из письма. Адрес вернётся на `http://localhost:5173/` с `?code=...`, SDK обменяет его на сессию и очистит query.
 
