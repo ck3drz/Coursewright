@@ -23,6 +23,14 @@ export function Footer() {
             Документация
           </a>
           <span>Данные хранятся в браузере</span>
+          <a
+            href="https://github.com/ck3drz/Coursewright"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline decoration-line underline-offset-4 hover:text-ink"
+          >
+            GitHub
+          </a>
         </div>
       </div>
     </footer>
