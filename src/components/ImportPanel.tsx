@@ -128,7 +128,7 @@ export function ImportPanel({ demoJson, onImport }: ImportPanelProps) {
           spellCheck={false}
           placeholder={PLACEHOLDER}
           aria-label="JSON курса"
-          className="min-h-[300px] w-full resize-y rounded-xl border border-line bg-paper/50 p-4 font-mono text-[12px] leading-relaxed text-ink placeholder:text-muted/50 focus:border-accent/50 focus:bg-surface focus:outline-none focus:ring-2 focus:ring-accent/15"
+          className="min-h-[300px] w-full resize-y rounded-xl bg-[#111111] p-4 font-mono text-[12px] leading-relaxed text-[#f2f2f2] placeholder:text-subtle/50 focus:border-accent/50 focus:bg-surface focus:outline-none focus:ring-2 focus:ring-accent/15"
         />
         {dragging && (
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-accent bg-accent-soft/85 text-accent">

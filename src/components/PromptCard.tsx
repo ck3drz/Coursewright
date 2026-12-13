@@ -45,7 +45,7 @@ export function PromptCard() {
         </button>
       </div>
 
-      <pre className="mt-4 max-h-72 overflow-auto rounded-xl border border-line bg-paper/70 p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-ink/80">
+      <pre className="mt-4 max-h-72 overflow-auto rounded-xl bg-[#111111] p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-[#f2f2f2]">
         {text}
       </pre>
 

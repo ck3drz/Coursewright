@@ -120,12 +120,12 @@ export function FormatView() {
           <h2 className="font-display text-2xl tracking-tight">Минимальный файл</h2>
           <CopyButton text={SAMPLE} />
         </div>
-        <div className="mt-4 overflow-hidden rounded-xl border border-line bg-paper">
+        <div className="mt-4 overflow-hidden rounded-xl bg-[#111111]">
           <div className="flex items-center justify-between border-b border-white/10 px-4 py-2 text-[10px] text-white/50">
             <span>course.json</span>
             <span>JSON</span>
           </div>
-          <pre className="overflow-x-auto p-4 text-[12px] leading-relaxed text-ink">
+          <pre className="overflow-x-auto p-4 text-[12px] leading-relaxed text-[#f2f2f2]">
             <code>{SAMPLE}</code>
           </pre>
         </div>

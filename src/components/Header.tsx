@@ -4,7 +4,7 @@ import { Logo } from './Logo';
 
 function linkClass(active: boolean): string {
   return [
-    'text-sm transition-colors',
+    'inline-flex min-h-11 shrink-0 items-center whitespace-nowrap text-sm transition-colors',
     active ? 'text-ink' : 'text-muted hover:text-ink',
   ].join(' ');
 }
@@ -21,43 +21,52 @@ export function Header({
   const inLibrary = route.name === 'library' || route.name === 'course' || route.name === 'lesson';
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-surface">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
-        <a href="#/" className="flex min-w-0 items-center gap-2.5" aria-label="Coursewright — на главную">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 px-5 sm:flex-nowrap sm:px-8">
+        <a
+          href="#/"
+          className="order-1 flex h-14 min-w-0 items-center gap-2.5"
+          aria-label="Coursewright — на главную"
+        >
           <Logo />
           <span className="truncate text-[15px] font-medium tracking-tight text-ink">coursewright</span>
         </a>
 
-        <nav className="flex shrink-0 items-center gap-4 sm:gap-6" aria-label="Основная навигация">
-          <a href="#/" className={`hidden sm:inline ${linkClass(inLibrary)}`}>
+        <a
+          href="#/import"
+          className="order-2 inline-flex min-h-11 items-center rounded-lg bg-accent px-3.5 text-sm font-medium text-white transition hover:bg-accent-strong sm:order-3"
+        >
+          Добавить курс
+        </a>
+
+        <nav
+          className="order-3 -mx-5 flex w-full items-center gap-5 overflow-x-auto px-5 pb-1 sm:order-2 sm:mx-0 sm:w-auto sm:gap-6 sm:overflow-visible sm:px-0 sm:pb-0"
+          aria-label="Основная навигация"
+        >
+          <a href="#/" className={linkClass(inLibrary)} aria-current={inLibrary ? 'page' : undefined}>
             Курсы
           </a>
-          <a href="#/schedule" className={`hidden sm:inline ${linkClass(route.name === 'schedule')}`}>
+          <a href="#/schedule" className={linkClass(route.name === 'schedule')} aria-current={route.name === 'schedule' ? 'page' : undefined}>
             Расписание
           </a>
-          <a href="#/ai" className={`hidden sm:inline ${linkClass(route.name === 'ai')}`}>
+          <a href="#/ai" className={linkClass(route.name === 'ai')} aria-current={route.name === 'ai' ? 'page' : undefined}>
             AI
           </a>
-          <a href="#/format" className={`hidden md:inline ${linkClass(route.name === 'format')}`}>
+          <a href="#/format" className={linkClass(route.name === 'format')} aria-current={route.name === 'format' ? 'page' : undefined}>
             Формат
           </a>
-          <a href="#/about" className={`hidden md:inline ${linkClass(route.name === 'about')}`}>
+          <a href="#/about" className={linkClass(route.name === 'about')} aria-current={route.name === 'about' ? 'page' : undefined}>
             О проекте
           </a>
           {authEnabled && (
             <a
               href="#/account"
-              className={`hidden sm:inline ${linkClass(route.name === 'account' || route.name === 'login')}`}
+              className={linkClass(route.name === 'account' || route.name === 'login')}
               title={user ? 'Аккаунт' : 'Войти'}
+              aria-current={route.name === 'account' || route.name === 'login' ? 'page' : undefined}
             >
               {user ? 'Аккаунт' : 'Войти'}
             </a>
           )}
-          <a
-            href="#/import"
-            className="rounded-lg bg-accent px-3.5 py-2 text-sm font-medium text-white transition hover:bg-accent-strong"
-          >
-            Добавить курс
-          </a>
         </nav>
       </div>
     </header>
