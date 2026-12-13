@@ -324,7 +324,7 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
 
       <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-muted">
+          <p className="flex items-center gap-2 text-[10px] text-muted">
             <span className="h-1.5 w-1.5 rounded-full bg-accent" />
             Экспериментальный режим
           </p>
@@ -353,7 +353,7 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
 
       <div className="mt-8 grid items-start gap-6 lg:grid-cols-[0.9fr_1.1fr]">
         <div className="space-y-5">
-          <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
+          <section className="rounded-xl border border-line bg-surface p-5 sm:p-6">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="font-display text-xl">Подключение</h2>
@@ -362,13 +362,13 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
                   модели.
                 </p>
               </div>
-              <span className="rounded-full bg-accent-soft px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.12em] text-accent">
+              <span className="rounded-full bg-accent-soft px-2.5 py-1 text-[10px] font-medium text-accent">
                 BYOK
               </span>
             </div>
 
             <label className="mt-4 block">
-              <span className="text-[11px] uppercase tracking-[0.16em] text-muted">
+              <span className="text-[11px] text-muted">
                 API-ключ OpenRouter
               </span>
               <input
@@ -396,7 +396,7 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
             </a>
 
             <label className="mt-3 block">
-              <span className="text-[11px] uppercase tracking-[0.16em] text-muted">
+              <span className="text-[11px] text-muted">
                 Модель
               </span>
               <input
@@ -442,14 +442,14 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
             </p>
           </section>
 
-          <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
+          <section className="rounded-xl border border-line bg-surface p-5 sm:p-6">
             <h2 className="font-display text-xl">Что за курс</h2>
             <p className="mt-1 text-xs leading-relaxed text-muted">
               Чем конкретнее тема, тем лучше каркас. Остальные поля можно оставить по умолчанию.
             </p>
 
             <label className="mt-4 block">
-              <span className="text-[11px] uppercase tracking-[0.16em] text-muted">Тема</span>
+              <span className="text-[11px] text-muted">Тема</span>
               <textarea
                 value={topic}
                 onChange={(event) => setTopic(event.target.value)}
@@ -462,7 +462,7 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
 
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <label className="block">
-                <span className="text-[11px] uppercase tracking-[0.16em] text-muted">
+                <span className="text-[11px] text-muted">
                   Аудитория
                 </span>
                 <input
@@ -474,7 +474,7 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
                 />
               </label>
               <label className="block">
-                <span className="text-[11px] uppercase tracking-[0.16em] text-muted">Срок</span>
+                <span className="text-[11px] text-muted">Срок</span>
                 <input
                   type="text"
                   value={duration}
@@ -486,7 +486,7 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
             </div>
 
             <label className="mt-3 block">
-              <span className="text-[11px] uppercase tracking-[0.16em] text-muted">
+              <span className="text-[11px] text-muted">
                 Сколько времени в неделю
               </span>
               <input
@@ -502,7 +502,7 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
               type="button"
               onClick={() => void handleSkeleton()}
               disabled={isBusy || !topic.trim() || !settings.apiKey.trim()}
-              className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-medium text-white transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
+              className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-accent px-5 py-2.5 text-sm font-medium text-white transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
             >
               {busy === 'skeleton' ? (
                 'Собираю каркас…'
@@ -529,7 +529,7 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
 
         <div className="space-y-5">
           {!blueprint && (
-            <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
+            <section className="rounded-xl border border-line bg-surface p-5 sm:p-6">
               <h2 className="font-display text-xl">Как это работает</h2>
               <ol className="mt-4 space-y-4 text-sm leading-relaxed text-muted">
                 <li className="flex gap-3">
@@ -608,10 +608,10 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
           )}
 
           {blueprint && (
-            <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
+            <section className="rounded-xl border border-line bg-surface p-5 sm:p-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="text-[10px] uppercase tracking-[0.18em] text-muted">Черновик</p>
+                  <p className="text-[10px] text-muted">Черновик</p>
                   <h2 className="mt-1 font-display text-2xl leading-tight">{blueprint.title}</h2>
                   {blueprint.goal && (
                     <p className="mt-1 max-w-xl text-xs leading-relaxed text-muted">
@@ -674,7 +674,7 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
               <div className="mt-4 max-h-[28rem] space-y-4 overflow-auto pr-1">
                 {blueprint.modules.map((module, moduleIndex) => (
                   <div key={`${moduleIndex}-${module.title}`}>
-                    <p className="text-[10px] uppercase tracking-[0.16em] text-muted">
+                    <p className="text-[10px] text-muted">
                       Модуль {moduleIndex + 1}
                     </p>
                     <h3 className="mt-0.5 font-display text-lg leading-snug">{module.title}</h3>

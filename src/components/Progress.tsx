@@ -61,7 +61,7 @@ export function ProgressRing({ percent, size = 104, stroke = 7 }: ProgressRingPr
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <span className="font-display text-2xl leading-none">{safe}%</span>
-        <span className="mt-1 text-[10px] uppercase tracking-widest text-muted">готово</span>
+        <span className="mt-1 text-[10px] text-muted">готово</span>
       </div>
     </div>
   );

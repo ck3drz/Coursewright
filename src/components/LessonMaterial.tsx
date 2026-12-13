@@ -157,13 +157,13 @@ export function LessonMaterial({
   return (
     <section
       className={[
-        'mt-4 rounded-2xl border p-5',
+        'mt-4 rounded-xl border p-5',
         hasContent ? 'border-line bg-surface' : 'border-accent/25 bg-accent-soft/25',
       ].join(' ')}
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-[10px] uppercase tracking-[0.18em] text-muted">
+          <p className="text-[10px] text-muted">
             {hasContent ? 'Материал урока' : 'Материала пока нет'}
           </p>
           <h2 className="mt-1 font-display text-xl leading-tight">
@@ -187,7 +187,7 @@ export function LessonMaterial({
         )}
       </div>
 
-      <div className="mt-5 rounded-2xl border border-accent/25 bg-accent-soft/30 p-4">
+      <div className="mt-5 rounded-xl border border-accent/25 bg-accent-soft/30 p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="flex items-center gap-1.5 text-sm font-medium">
@@ -244,7 +244,7 @@ export function LessonMaterial({
           <div className="mt-3 space-y-3 border-t border-line pt-3">
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block">
-                <span className="text-[10px] uppercase tracking-[0.16em] text-muted">
+                <span className="text-[10px] text-muted">
                   API-ключ OpenRouter
                 </span>
                 <input
@@ -263,7 +263,7 @@ export function LessonMaterial({
                 />
               </label>
               <label className="block">
-                <span className="text-[10px] uppercase tracking-[0.16em] text-muted">Модель</span>
+                <span className="text-[10px] text-muted">Модель</span>
                 <input
                   type="text"
                   list="lesson-openrouter-models"
@@ -342,7 +342,7 @@ export function LessonMaterial({
       <div className="mt-5 space-y-5">
         <div className="flex items-center gap-3">
           <span className="h-px flex-1 bg-line" />
-          <span className="text-[10px] uppercase tracking-[0.18em] text-muted">Или вручную</span>
+          <span className="text-[10px] text-muted">Или вручную</span>
           <span className="h-px flex-1 bg-line" />
         </div>
 

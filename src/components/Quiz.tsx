@@ -56,10 +56,10 @@ export function Quiz({ quiz, result, onComplete }: QuizProps) {
   }
 
   return (
-    <section className="mt-4 rounded-2xl border border-line bg-surface p-5 sm:p-6">
+    <section className="mt-4 rounded-xl border border-line bg-surface p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-[10px] uppercase tracking-[0.18em] text-muted">Проверка знаний</p>
+          <p className="text-[10px] text-muted">Проверка знаний</p>
           <h2 className="mt-1 font-display text-xl leading-tight">Тест по уроку</h2>
           <p className="mt-1 text-xs text-muted">
             {total} {total === 1 ? 'вопрос' : total < 5 ? 'вопроса' : 'вопросов'} · порог{' '}
@@ -142,7 +142,7 @@ export function Quiz({ quiz, result, onComplete }: QuizProps) {
               type="button"
               onClick={check}
               disabled={!allAnswered}
-              className="inline-flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-sm font-medium text-white transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
+              className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
             >
               Проверить
               <ArrowRightIcon className="h-4 w-4" />

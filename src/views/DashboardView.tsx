@@ -28,7 +28,7 @@ export function DashboardView({ courses, progress, onDelete }: DashboardViewProp
     <div className="mx-auto max-w-6xl px-5 py-8 sm:px-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-[10px] uppercase tracking-[0.18em] text-muted">Личный кабинет</p>
+          <p className="text-[10px] text-muted">Личный кабинет</p>
           <h1 className="mt-2 font-display text-4xl leading-none tracking-tight sm:text-5xl">
             Мои курсы
           </h1>
@@ -60,7 +60,7 @@ export function DashboardView({ courses, progress, onDelete }: DashboardViewProp
         >
           <ProgressRing percent={targetStats.percent} size={84} stroke={6} />
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] uppercase tracking-[0.18em] text-accent">Продолжить обучение</p>
+            <p className="text-[10px] text-accent">Продолжить обучение</p>
             <p className="mt-1 truncate font-display text-xl leading-snug">{target.course.title}</p>
             <p className="mt-1 text-sm text-muted">
               Следующий шаг: {target.lesson.lesson.title}
@@ -124,7 +124,7 @@ export function DashboardView({ courses, progress, onDelete }: DashboardViewProp
       <section className="mt-10">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-[10px] uppercase tracking-[0.18em] text-muted">Библиотека</p>
+            <p className="text-[10px] text-muted">Библиотека</p>
             <h2 className="mt-1 font-display text-2xl tracking-tight">Все курсы</h2>
           </div>
           <a href="#/import" className="text-sm font-medium text-accent hover:underline">

@@ -68,7 +68,7 @@ export function FormatView() {
         Все курсы
       </a>
 
-      <p className="mt-6 flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-muted">
+      <p className="mt-6 flex items-center gap-2 text-[10px] text-muted">
         <span className="h-1.5 w-1.5 rounded-full bg-accent" />
         Открытый формат
       </p>
@@ -82,7 +82,7 @@ export function FormatView() {
         <a
           href="./schema/course-blueprint-v1.json"
           download
-          className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-sm font-medium transition hover:border-accent/40 hover:bg-accent-soft/50"
+          className="inline-flex items-center gap-2 rounded-lg border border-line bg-surface px-4 py-2 text-sm font-medium transition hover:border-accent/40 hover:bg-accent-soft/50"
         >
           <DownloadIcon className="h-4 w-4" />
           JSON Schema
@@ -90,7 +90,7 @@ export function FormatView() {
         <button
           type="button"
           onClick={() => downloadText('demo-python-4-weeks.course.json', demoJson, 'application/json')}
-          className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-sm font-medium transition hover:border-accent/40 hover:bg-accent-soft/50"
+          className="inline-flex items-center gap-2 rounded-lg border border-line bg-surface px-4 py-2 text-sm font-medium transition hover:border-accent/40 hover:bg-accent-soft/50"
         >
           <DownloadIcon className="h-4 w-4" />
           Пример курса
@@ -120,12 +120,12 @@ export function FormatView() {
           <h2 className="font-display text-2xl tracking-tight">Минимальный файл</h2>
           <CopyButton text={SAMPLE} />
         </div>
-        <div className="mt-4 overflow-hidden rounded-2xl border border-line bg-[#23251c]">
-          <div className="flex items-center justify-between border-b border-white/10 px-4 py-2 text-[10px] uppercase tracking-[0.16em] text-white/50">
+        <div className="mt-4 overflow-hidden rounded-xl border border-line bg-paper">
+          <div className="flex items-center justify-between border-b border-white/10 px-4 py-2 text-[10px] text-white/50">
             <span>course.json</span>
             <span>JSON</span>
           </div>
-          <pre className="overflow-x-auto p-4 text-[12px] leading-relaxed text-[#eeeada]">
+          <pre className="overflow-x-auto p-4 text-[12px] leading-relaxed text-ink">
             <code>{SAMPLE}</code>
           </pre>
         </div>
@@ -134,8 +134,8 @@ export function FormatView() {
       <section className="mt-12">
         <h2 className="font-display text-2xl tracking-tight">Поля</h2>
 
-        <h3 className="mt-5 text-[10px] uppercase tracking-[0.18em] text-muted">Корень</h3>
-        <dl className="mt-2 divide-y divide-line rounded-2xl border border-line bg-surface">
+        <h3 className="mt-5 text-[10px] text-muted">Корень</h3>
+        <dl className="mt-2 divide-y divide-line rounded-xl border border-line bg-surface">
           {ROOT_FIELDS.map((field) => (
             <div key={field.name} className="grid gap-1 px-4 py-3 sm:grid-cols-[10rem_1fr] sm:gap-4">
               <dt className="font-mono text-[12px] text-ink">
@@ -148,8 +148,8 @@ export function FormatView() {
           ))}
         </dl>
 
-        <h3 className="mt-6 text-[10px] uppercase tracking-[0.18em] text-muted">Урок</h3>
-        <dl className="mt-2 divide-y divide-line rounded-2xl border border-line bg-surface">
+        <h3 className="mt-6 text-[10px] text-muted">Урок</h3>
+        <dl className="mt-2 divide-y divide-line rounded-xl border border-line bg-surface">
           {LESSON_FIELDS.map((field) => (
             <div key={field.name} className="grid gap-1 px-4 py-3 sm:grid-cols-[10rem_1fr] sm:gap-4">
               <dt className="font-mono text-[12px] text-ink">
@@ -180,7 +180,7 @@ export function FormatView() {
         </div>
       </section>
 
-      <section className="mt-12 rounded-2xl border border-line bg-surface p-6">
+      <section className="mt-12 rounded-xl border border-line bg-surface p-6">
         <h2 className="font-display text-2xl tracking-tight">Правила импорта</h2>
         <ul className="mt-4 space-y-3">
           {[
@@ -205,7 +205,7 @@ export function FormatView() {
         <PromptCard />
       </div>
 
-      <section className="mt-10 rounded-2xl border border-line bg-paper/60 p-5">
+      <section className="mt-10 rounded-xl border border-line bg-paper/60 p-5">
         <h2 className="flex items-center gap-2 font-display text-lg">
           <CodeIcon className="h-4 w-4 text-muted" />
           Для разработчиков

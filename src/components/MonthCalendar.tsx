@@ -102,7 +102,7 @@ export function MonthCalendar({
     <section className="mt-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-[10px] uppercase tracking-[0.18em] text-muted">Расписание</p>
+          <p className="text-[10px] text-muted">Расписание</p>
           <h2 className="mt-1 font-display text-2xl tracking-tight">Календарь учёбы</h2>
           <p className="mt-1 text-xs text-muted">
             {plan.isPastMonth ? (
@@ -130,7 +130,7 @@ export function MonthCalendar({
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="min-w-0 rounded-2xl border border-line bg-surface p-3 sm:p-4">
+        <div className="min-w-0 rounded-xl border border-line bg-surface p-3 sm:p-4">
           <div className="flex items-center justify-between gap-3">
           <p className="font-display text-lg leading-none">
             {MONTHS_NOMINATIVE[monthDate.getMonth()]} {monthDate.getFullYear()}
@@ -156,7 +156,7 @@ export function MonthCalendar({
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-7 gap-1 text-center text-[9px] uppercase tracking-[0.12em] text-muted">
+        <div className="mt-4 grid grid-cols-7 gap-1 text-center text-[9px] text-muted">
           {WEEKDAYS_SHORT.map((day) => (
             <span key={day}>{day}</span>
           ))}
@@ -255,7 +255,7 @@ export function MonthCalendar({
         </div>
       </div>
 
-      <div className="flex min-w-0 flex-col rounded-2xl border border-line bg-surface p-4 sm:p-5">
+      <div className="flex min-w-0 flex-col rounded-xl border border-line bg-surface p-4 sm:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h3 className="font-display text-xl leading-tight">
             {capitalize(
@@ -321,7 +321,7 @@ export function MonthCalendar({
                           {item.lesson.title}
                         </span>
                         {moved && (
-                          <span className="shrink-0 rounded-full bg-accent-soft px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-accent">
+                          <span className="shrink-0 rounded-lg bg-accent-soft px-1.5 py-0.5 text-[9px] tracking-wide text-accent">
                             перенесён
                           </span>
                         )}
