@@ -22,7 +22,7 @@ export function Footer() {
           <a href="#/format" className="underline decoration-line underline-offset-4 hover:text-ink">
             Документация
           </a>
-          <span>Данные хранятся в браузере</span>
+          <span>Гостевые данные хранятся в браузере</span>
           <a
             href="https://github.com/ck3drz/Coursewright"
             target="_blank"

@@ -1,4 +1,4 @@
--- Coursewright: аккаунты и будущая синхронизация.
+-- Coursewright: аккаунты и синхронизация курсов.
 --
 -- Как применить:
 --   1. Supabase → SQL Editor → New query.
@@ -12,10 +12,11 @@
 
 create extension if not exists pgcrypto;
 
--- Курсы: blueprint хранится как есть, id приходит с клиента.
+-- Курсы: id — UUID для внешних ключей, client_id сохраняет исходный строковый ID приложения.
 create table if not exists public.courses (
   id uuid primary key,
   user_id uuid not null references auth.users (id) on delete cascade,
+  client_id text not null,
   blueprint jsonb not null,
   source text not null default 'import' check (source in ('import', 'demo')),
   created_at timestamptz not null default now(),
@@ -37,6 +38,7 @@ create table if not exists public.lesson_progress (
   note text,
   quiz jsonb,
   updated_at timestamptz not null default now(),
+  deleted_at timestamptz,
   primary key (user_id, course_id, lesson_key)
 );
 
@@ -47,6 +49,7 @@ create table if not exists public.course_notes (
   note text,
   blocks jsonb not null default '[]'::jsonb,
   updated_at timestamptz not null default now(),
+  deleted_at timestamptz,
   primary key (user_id, course_id)
 );
 
@@ -57,10 +60,25 @@ create table if not exists public.schedule (
   lesson_key text not null,
   due_date date not null,
   updated_at timestamptz not null default now(),
+  deleted_at timestamptz,
   primary key (user_id, course_id, lesson_key)
 );
 
--- updated_at ставит сервер: клиентские часы не участвуют в разрешении конфликтов.
+-- Идемпотентная миграция уже существующих таблиц.
+alter table public.courses add column if not exists deleted_at timestamptz;
+alter table public.courses add column if not exists client_id text;
+alter table public.lesson_progress add column if not exists deleted_at timestamptz;
+alter table public.course_notes add column if not exists deleted_at timestamptz;
+alter table public.schedule add column if not exists deleted_at timestamptz;
+
+-- client_id сохраняет исходный строковый ID приложения (например, ID демо-курса),
+-- тогда как первичный id остаётся UUID для внешних ключей.
+update public.courses set client_id = id::text where client_id is null;
+alter table public.courses alter column client_id set not null;
+create unique index if not exists courses_user_client_id_uidx
+  on public.courses (user_id, client_id);
+
+-- updated_at ставит сервер; синхронизация использует его для защиты от гонок записи.
 create or replace function public.touch_updated_at()
 returns trigger
 language plpgsql

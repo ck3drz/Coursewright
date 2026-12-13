@@ -1,6 +1,6 @@
 import type { AppState, Course, CourseBlueprint, CourseProgress, CustomBlock, Quiz, QuizResult } from '../types';
 
-const STORAGE_KEY = 'coursewright/state/v1';
+export const STORAGE_KEY = 'coursewright/state/v1';
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -156,12 +156,12 @@ function normalizeCourse(value: unknown): Course | null {
   };
 }
 
-export function loadState(storage?: StorageLike): AppState {
+export function loadState(storage?: StorageLike, key = STORAGE_KEY): AppState {
   const target = storage ?? (typeof window === 'undefined' ? undefined : window.localStorage);
   if (!target) return emptyState();
 
   try {
-    const raw = target.getItem(STORAGE_KEY);
+    const raw = target.getItem(key);
     if (!raw) return emptyState();
     const parsed: unknown = JSON.parse(raw);
     if (!isRecord(parsed)) return emptyState();
@@ -190,14 +190,10 @@ export function loadState(storage?: StorageLike): AppState {
   }
 }
 
-export function saveState(state: AppState, storage?: StorageLike): void {
+export function saveState(state: AppState, storage?: StorageLike, key = STORAGE_KEY): void {
   const target = storage ?? (typeof window === 'undefined' ? undefined : window.localStorage);
   if (!target) return;
-  try {
-    target.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch {
-    // Хранилище может быть переполнено или недоступно — приложение продолжает работать в памяти.
-  }
+  target.setItem(key, JSON.stringify(state));
 }
 
 export function createCourse(blueprint: CourseBlueprint, source: Course['source']): Course {

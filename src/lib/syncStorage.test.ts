@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+import type { StorageLike } from './store';
+import { createCourse, loadState, saveState, STORAGE_KEY } from './store';
+import { accountStateKey, loadAccountState } from './syncStorage';
+import { demoBlueprint } from '../data/demo';
+
+function memoryStorage(): StorageLike {
+  const values = new Map<string, string>();
+  return {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: (key) => values.delete(key),
+  };
+}
+
+describe('syncStorage', () => {
+  it('copies the guest library into the first account without removing the guest copy', () => {
+    const storage = memoryStorage();
+    const course = createCourse(demoBlueprint, 'import');
+    const guest = { courses: [course], progress: {}, schedule: {} };
+    saveState(guest, storage);
+
+    const account = loadAccountState('account-a', storage);
+    account.courses[0].title = 'Изменено в аккаунте';
+    saveState(account, storage, accountStateKey('account-a'));
+
+    expect(loadState(storage).courses[0].title).toBe(course.title);
+    expect(loadAccountState('account-a', storage).courses[0].title).toBe('Изменено в аккаунте');
+  });
+
+  it('does not seed a different account with the first account library', () => {
+    const storage = memoryStorage();
+    const course = createCourse(demoBlueprint, 'import');
+    saveState({ courses: [course], progress: {}, schedule: {} }, storage);
+    loadAccountState('account-a', storage);
+
+    expect(loadAccountState('account-b', storage)).toEqual({
+      courses: [],
+      progress: {},
+      schedule: {},
+    });
+  });
+
+  it('does not overwrite damaged guest data while binding the first account', () => {
+    const storage = memoryStorage();
+    const damaged = '{not json';
+    storage.setItem(STORAGE_KEY, damaged);
+
+    expect(() => loadAccountState('account-a', storage)).toThrow('Локальные данные повреждены');
+    expect(storage.getItem(STORAGE_KEY)).toBe(damaged);
+    expect(storage.getItem(accountStateKey('account-a'))).toBeNull();
+  });
+});
