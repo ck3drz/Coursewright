@@ -19,12 +19,14 @@ pnpm build
 - `netlify.toml` — команда сборки и каталог публикации для Netlify;
 - `vercel.json` — сборка, кэш и заголовки безопасности для Vercel;
 - `public/_headers` — те же заголовки для Netlify и Cloudflare Pages;
+- meta CSP в production-сборке (`vite.config.ts`) — замена заголовкам на GitHub Pages;
 - `.github/workflows/ci.yml` — тесты, сборка и `pnpm check:hosting` (сверка CSP) на push и pull request;
 - `.github/workflows/deploy-pages.yml` — публикация на GitHub Pages.
 
-Проверить, что политики безопасности в `public/_headers` и `vercel.json` не разъехались:
+Проверить, что политики безопасности в `public/_headers`, `vercel.json` и meta-теге собранной страницы не разъехались:
 
 ```bash
+pnpm build
 pnpm check:hosting
 ```
 
@@ -74,7 +76,7 @@ curl -I https://ваш-домен.netlify.app/
 
 Сайт откроется по адресу `https://<user>.github.io/Coursewright/`. Благодаря `base: './'` подпапка работает без правок. Пользовательские домены настраиваются там же, в **Settings → Pages → Custom domain**.
 
-Ограничение GitHub Pages: он не позволяет задавать HTTP-заголовки. CSP и кэширование из `public/_headers` там не применятся. Если заголовки важны, поставьте перед сайтом Cloudflare или используйте Netlify/Vercel/Cloudflare Pages.
+Ограничения GitHub Pages: он не позволяет задавать HTTP-заголовки, поэтому `Referrer-Policy`, HSTS, `X-Frame-Options` и `frame-ancestors` там не работают, а `public/_headers` просто лежит рядом с сайтом. Взамен при сборке в `dist/index.html` добавляется meta CSP (`vite.config.ts`), и она действует на Pages. Кэширование тоже недоступно: `/assets/*` живут с кэшем GitHub (~10 минут) вместо года. Если нужны полноценные заголовки, поставьте перед сайтом Cloudflare или используйте Netlify/Vercel/Cloudflare Pages.
 
 ## Свой сервер или nginx
 
@@ -115,7 +117,11 @@ server {
 
 ## Безопасность и CSP
 
-Базовая политика уже описана в `public/_headers` и `vercel.json`:
+Политика описана в трёх местах и обязана совпадать:
+
+- `public/_headers` — Netlify и Cloudflare Pages;
+- `vercel.json` — Vercel;
+- meta-тег в `dist/index.html`, который добавляет `cspMetaPlugin` из `vite.config.ts` во время сборки — GitHub Pages.
 
 ```text
 default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self';
@@ -124,9 +130,12 @@ connect-src 'self' https://openrouter.ai; form-action 'self';
 frame-ancestors 'none'; upgrade-insecure-requests
 ```
 
+В meta-версии намеренно нет `frame-ancestors` (в meta игнорируется) и `upgrade-insecure-requests` (сломал бы локальную раздачу `dist` по http). Эти два отличия зашиты в `scripts/check-hosting.mjs`.
+
 Что учесть:
 
-- `connect-src https://openrouter.ai` нужен для AI-режима. Если добавляете новый API, допишите его домен в оба файла;
+- `connect-src https://openrouter.ai` нужен для AI-режима. Если добавляете новый API, допишите его домен во все три источника и прогоните `pnpm build && pnpm check:hosting`;
+- meta CSP добавляется только в сборку: в исходном `index.html` её быть не должно, иначе Vite dev заблокирует инлайновый preamble Fast Refresh. Это тоже проверяет `check:hosting`;
 - `img-src 'self' data:` намеренно не разрешает внешние картинки из Markdown. Это защищает от трекинга; при необходимости ослабьте политику осознанно;
 - `style-src 'unsafe-inline'` нужен из-за inline-стилей прогресс-баров;
 - Markdown санитизируется через DOMPurify, CSP — дополнительный слой защиты;

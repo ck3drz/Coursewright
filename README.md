@@ -194,6 +194,7 @@ Coursewright собирается в статический `dist`: бэкенд
 
 - `netlify.toml` и `public/_headers` — Netlify и Cloudflare Pages;
 - `vercel.json` — Vercel;
+- meta CSP в production-сборке — для GitHub Pages, где HTTP-заголовки недоступны;
 - `.github/workflows/deploy-pages.yml` — GitHub Pages;
 - `.github/workflows/ci.yml` — тесты и сборка на push и pull request.
 
