@@ -6,6 +6,20 @@ export function isStandalone(displayMode: string, navigatorStandalone = false): 
   return displayMode === 'standalone' || navigatorStandalone;
 }
 
+interface NavigatorStandalone extends Navigator {
+  standalone?: boolean;
+}
+
+/** Определяет, открыто ли приложение в отдельном окне прямо сейчас. */
+export function detectStandalone(): boolean {
+  if (typeof window === 'undefined') return false;
+  const navigatorStandalone = (navigator as NavigatorStandalone).standalone === true;
+  const displayMode = window.matchMedia?.('(display-mode: standalone)').matches
+    ? 'standalone'
+    : 'browser';
+  return isStandalone(displayMode, navigatorStandalone);
+}
+
 export function isIos(userAgent: string): boolean {
   return /iphone|ipad|ipod/i.test(userAgent);
 }

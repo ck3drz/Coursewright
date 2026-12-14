@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { isIos, isNewSession, isStandalone, requestPersistentStorage } from './pwa';
+import {
+  detectStandalone,
+  isIos,
+  isNewSession,
+  isStandalone,
+  requestPersistentStorage,
+} from './pwa';
 
 describe('isStandalone', () => {
   it('считает установленным отдельное окно и iOS-режим', () => {
@@ -7,6 +13,12 @@ describe('isStandalone', () => {
     expect(isStandalone('browser', true)).toBe(true);
     expect(isStandalone('browser')).toBe(false);
     expect(isStandalone('minimal-ui')).toBe(false);
+  });
+});
+
+describe('detectStandalone', () => {
+  it('в среде без window считает, что приложение открыто в браузере', () => {
+    expect(detectStandalone()).toBe(false);
   });
 });
 

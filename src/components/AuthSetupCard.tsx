@@ -27,7 +27,10 @@ export function AuthSetupCard() {
         </li>
         <li>
           <span className="font-medium">3.</span> Добавьте адрес сайта в Redirect URLs Supabase и
-          включите провайдер Google, если он нужен.
+          включите провайдер Google, если он нужен. Шаблоны писем менять не обязательно: ссылку из
+          письма можно вставить на экране входа вручную. Если правка шаблонов доступна, добавьте{' '}
+          <code className="rounded bg-paper px-1 py-0.5 text-xs">{'{{ .Token }}'}</code> в шаблоны
+          Magic Link и Confirm signup — тогда в письме будет ещё и код.
         </li>
       </ol>
 

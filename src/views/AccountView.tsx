@@ -6,6 +6,7 @@ import { ArrowLeftIcon, ArrowRightIcon } from '../components/Icons';
 import { InstallCard } from '../components/InstallCard';
 import type { CloudSyncStatus } from '../lib/useCloudSync';
 import type { PwaState } from '../lib/usePwaUpdate';
+import { detectStandalone } from '../lib/pwa';
 
 export function AccountView({
   user,
@@ -69,6 +70,12 @@ export function AccountView({
             Войти
             <ArrowRightIcon className="h-3.5 w-3.5" />
           </a>
+          {detectStandalone() && (
+            <p className="mt-3 text-xs leading-relaxed text-muted">
+              Вы в установленном приложении: скопируйте ссылку из письма и вставьте её на экране
+              входа — так сессия появится здесь, а не в браузере.
+            </p>
+          )}
         </section>
       ) : (
         <div className="mt-8 space-y-5">

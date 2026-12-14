@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { describeAuthError, readAuthCode, readAuthError } from './auth';
+import {
+  describeAuthError,
+  isEmailCodeComplete,
+  normalizeEmailCode,
+  parseLoginLink,
+  readAuthCode,
+  readAuthError,
+} from './auth';
 import { authRedirectTo } from './supabase';
 
 describe('describeAuthError', () => {
@@ -13,6 +20,15 @@ describe('describeAuthError', () => {
 
   it('распознаёт лимит отправки писем', () => {
     expect(describeAuthError('email rate limit exceeded')).toContain('Слишком много попыток');
+  });
+
+  it('объясняет просроченный или неверный код', () => {
+    expect(describeAuthError('Token has expired or is invalid')).toContain('Код не подошёл');
+    expect(describeAuthError('Invalid OTP')).toContain('Код не подошёл');
+  });
+
+  it('объясняет использованную ссылку', () => {
+    expect(describeAuthError('Email link is invalid or has expired')).toContain('Ссылка устарела');
   });
 
   it('подсказывает про выключенный провайдер', () => {
@@ -66,5 +82,91 @@ describe('authRedirectTo', () => {
 
   it('дописывает слэш, если его нет', () => {
     expect(authRedirectTo('http://localhost:5173', '')).toBe('http://localhost:5173/');
+  });
+});
+
+describe('normalizeEmailCode', () => {
+  it('убирает пробелы и дефисы из вставленного кода', () => {
+    expect(normalizeEmailCode(' 123 456 ')).toBe('123456');
+    expect(normalizeEmailCode('123-456')).toBe('123456');
+  });
+});
+
+describe('isEmailCodeComplete', () => {
+  it('принимает 6–10 цифр', () => {
+    expect(isEmailCodeComplete('123456')).toBe(true);
+    expect(isEmailCodeComplete('123 456')).toBe(true);
+    expect(isEmailCodeComplete('1234567890')).toBe(true);
+  });
+
+  it('отклоняет короткий, длинный и нецифровой код', () => {
+    expect(isEmailCodeComplete('12345')).toBe(false);
+    expect(isEmailCodeComplete('12345678901')).toBe(false);
+    expect(isEmailCodeComplete('12a456')).toBe(false);
+    expect(isEmailCodeComplete('')).toBe(false);
+  });
+});
+
+describe('parseLoginLink', () => {
+  const verifyLink =
+    'https://project.supabase.co/auth/v1/verify?token=abc123&type=magiclink&redirect_to=https://site.example/';
+
+  it('достаёт token и type из ссылки Supabase', () => {
+    expect(parseLoginLink(verifyLink)).toEqual({
+      kind: 'otp',
+      tokenHash: 'abc123',
+      type: 'magiclink',
+    });
+  });
+
+  it('понимает token_hash и подтверждение регистрации', () => {
+    expect(
+      parseLoginLink(
+        'https://project.supabase.co/auth/v1/verify?token_hash=hash456&type=signup',
+      ),
+    ).toEqual({ kind: 'otp', tokenHash: 'hash456', type: 'signup' });
+  });
+
+  it('принимает адрес приложения с ?code= после перехода', () => {
+    expect(parseLoginLink('https://site.example/?code=pkce-code')).toEqual({
+      kind: 'code',
+      code: 'pkce-code',
+    });
+  });
+
+  it('понимает собственный шаблон с token_hash на адресе сайта', () => {
+    expect(
+      parseLoginLink('https://site.example/auth/confirm?token_hash=hash789&type=email'),
+    ).toEqual({ kind: 'otp', tokenHash: 'hash789', type: 'email' });
+  });
+
+  it('распутывает ссылку в обёртке Gmail', () => {
+    const wrapped = `https://www.google.com/url?q=${encodeURIComponent(verifyLink)}&source=gmail`;
+    expect(parseLoginLink(wrapped)).toEqual({
+      kind: 'otp',
+      tokenHash: 'abc123',
+      type: 'magiclink',
+    });
+  });
+
+  it('терпит пробелы и переносы вокруг ссылки', () => {
+    expect(parseLoginLink(`  ${verifyLink}\n`)).toMatchObject({ kind: 'otp' });
+  });
+
+  it('находит ссылку в тексте письма', () => {
+    const letter = `Здравствуйте!\n\nВойдите в Coursewright: ${verifyLink}\n\nЕсли вы не запрашивали вход, просто проигнорируйте письмо.`;
+    expect(parseLoginLink(letter)).toEqual({
+      kind: 'otp',
+      tokenHash: 'abc123',
+      type: 'magiclink',
+    });
+  });
+
+  it('возвращает null для мусора и неизвестного типа', () => {
+    expect(parseLoginLink('https://site.example/')).toBeNull();
+    expect(parseLoginLink('just some text')).toBeNull();
+    expect(
+      parseLoginLink('https://project.supabase.co/auth/v1/verify?token=abc&type=unknown'),
+    ).toBeNull();
   });
 });

@@ -1,14 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { registerSW } from 'virtual:pwa-register';
-import { isIos, isNewSession, isStandalone, requestPersistentStorage } from './pwa';
+import { detectStandalone, isIos, isNewSession, requestPersistentStorage } from './pwa';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
-}
-
-interface NavigatorStandalone extends Navigator {
-  standalone?: boolean;
 }
 
 export interface PwaState {
@@ -29,18 +25,9 @@ export interface PwaState {
   dismissUpdate: () => void;
 }
 
-function readStandalone(): boolean {
-  if (typeof window === 'undefined') return false;
-  const navigatorStandalone = (navigator as NavigatorStandalone).standalone === true;
-  return isStandalone(
-    window.matchMedia('(display-mode: standalone)').matches ? 'standalone' : 'browser',
-    navigatorStandalone,
-  );
-}
-
 export function usePwaUpdate(): PwaState {
   const [canInstall, setCanInstall] = useState(false);
-  const [installed, setInstalled] = useState(readStandalone);
+  const [installed, setInstalled] = useState(detectStandalone);
   const [offline, setOffline] = useState(
     () => typeof navigator !== 'undefined' && navigator.onLine === false,
   );

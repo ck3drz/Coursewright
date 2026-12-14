@@ -1,4 +1,4 @@
-import type { SupabaseClient, User } from '@supabase/supabase-js';
+import type { EmailOtpType, SupabaseClient, User } from '@supabase/supabase-js';
 import { loadSupabase } from './supabase';
 
 export interface AuthUser {
@@ -22,6 +22,15 @@ export function describeAuthError(message?: string | null): string {
   const has = (...needles: string[]) => needles.some((needle) => lower.includes(needle));
 
   if (has('invalid login credentials')) return 'Неверная почта или пароль.';
+  if (has('token has expired or is invalid', 'invalid otp', 'otp expired', 'invalid token')) {
+    return 'Код не подошёл или уже истёк. Запросите новый.';
+  }
+  if (has('email link is invalid or has expired', 'link has expired')) {
+    return 'Ссылка устарела или уже использована. Запросите новую.';
+  }
+  if (has('code verifier', 'invalid flow state', 'flow state', 'pkce')) {
+    return 'Ссылка открыта не там, где запрашивали вход. Запросите новую и вставьте её в приложение, не открывая.';
+  }
   if (has('email not confirmed')) return 'Почта ещё не подтверждена — откройте письмо со ссылкой.';
   if (has('user already registered')) return 'Аккаунт с этой почтой уже есть — войдите в него.';
   if (has('signups not allowed', 'signup is disabled')) return 'Регистрация выключена в настройках проекта Supabase.';
@@ -71,6 +80,119 @@ export async function sendMagicLink(email: string, redirectTo: string): Promise<
     options: { emailRedirectTo: redirectTo },
   });
   if (error) throw new Error(describeAuthError(error.message));
+}
+
+/** Убирает пробелы и дефисы, чтобы код можно было вставить из письма как есть. */
+export function normalizeEmailCode(value: string): string {
+  return value.replace(/[\s-]/g, '');
+}
+
+/** Supabase присылает 6 цифр по умолчанию; длину можно поднять до 10. */
+export function isEmailCodeComplete(value: string): boolean {
+  return /^\d{6,10}$/.test(normalizeEmailCode(value));
+}
+
+/**
+ * Вход по коду из письма. В отличие от ссылки, код вводят прямо в приложении,
+ * поэтому он работает в установленной PWA, где ссылка открывается в браузере.
+ */
+export async function verifyEmailCode(email: string, code: string): Promise<void> {
+  const token = normalizeEmailCode(code);
+  if (!isEmailCodeComplete(token)) {
+    throw new Error('Введите код из письма: это 6 цифр.');
+  }
+  const client = await requireClient();
+  const { error } = await client.auth.verifyOtp({
+    email: email.trim(),
+    token,
+    type: 'email',
+  });
+  if (error) throw new Error(describeAuthError(error.message));
+}
+
+const LOGIN_LINK_TYPES: readonly EmailOtpType[] = ['magiclink', 'signup', 'email', 'invite'];
+
+export type ParsedLoginLink =
+  | { kind: 'otp'; tokenHash: string; type: EmailOtpType }
+  | { kind: 'code'; code: string };
+
+function isLoginLinkType(value: string | null): value is EmailOtpType {
+  return value !== null && (LOGIN_LINK_TYPES as readonly string[]).includes(value);
+}
+
+const WRAPPER_PARAMS = ['q', 'url', 'u', 'target', 'redirect'];
+
+function extractLoginLink(text: string, depth = 0): ParsedLoginLink | null {
+  const urls = text.match(/https?:\/\/[^\s"'<>]+/g) ?? [];
+  for (const raw of urls) {
+    let url: URL;
+    try {
+      url = new URL(raw);
+    } catch {
+      continue;
+    }
+    if (url.pathname.endsWith('/auth/v1/verify')) {
+      const tokenHash = url.searchParams.get('token_hash') ?? url.searchParams.get('token');
+      const type = url.searchParams.get('type');
+      if (tokenHash && isLoginLinkType(type)) return { kind: 'otp', tokenHash, type };
+      continue;
+    }
+    const tokenHash = url.searchParams.get('token_hash');
+    const type = url.searchParams.get('type');
+    if (tokenHash && isLoginLinkType(type)) return { kind: 'otp', tokenHash, type };
+    const code = url.searchParams.get('code');
+    if (code) return { kind: 'code', code };
+    // Gmail и подобные клиенты оборачивают ссылку в свой редирект.
+    if (depth < 2) {
+      for (const key of WRAPPER_PARAMS) {
+        const inner = url.searchParams.get(key);
+        if (!inner) continue;
+        const found = extractLoginLink(inner, depth + 1);
+        if (found) return found;
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Разбирает ссылку из письма: исходную verify-ссылку Supabase (её можно
+ * вставить, не открывая) или адрес приложения с ?code= после перехода.
+ * Умеет доставать ссылку из обёрток почтовых клиентов вроде Gmail.
+ */
+export function parseLoginLink(input: string): ParsedLoginLink | null {
+  let text = input.trim();
+  if (!text) return null;
+  for (let pass = 0; pass < 3; pass += 1) {
+    const found = extractLoginLink(text);
+    if (found) return found;
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(text);
+    } catch {
+      break;
+    }
+    if (decoded === text) break;
+    text = decoded;
+  }
+  return null;
+}
+
+/**
+ * Вход по скопированной ссылке из письма — работает с шаблонами Supabase
+ * по умолчанию и не требует, чтобы ссылка открывалась в этом же приложении.
+ */
+export async function signInWithLoginLink(input: string): Promise<void> {
+  const parsed = parseLoginLink(input);
+  if (!parsed) {
+    throw new Error('Не получилось найти ссылку для входа. Скопируйте её из письма целиком.');
+  }
+  const client = await requireClient();
+  const result =
+    parsed.kind === 'otp'
+      ? await client.auth.verifyOtp({ token_hash: parsed.tokenHash, type: parsed.type })
+      : await client.auth.exchangeCodeForSession(parsed.code);
+  if (result.error) throw new Error(describeAuthError(result.error.message));
 }
 
 export async function signInWithGoogle(redirectTo: string): Promise<void> {
