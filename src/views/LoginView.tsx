@@ -1,20 +1,14 @@
-import { useState, type FormEvent } from 'react';
-import {
-  AUTH_ERROR_KEY,
-  isEmailCodeComplete,
-  sendMagicLink,
-  signInWithGoogle,
-  signInWithLoginLink,
-  signOut,
-  verifyEmailCode,
-} from '../lib/auth';
+import { useState } from 'react';
+import { AUTH_ERROR_KEY, signInWithGoogle, signOut } from '../lib/auth';
 import { currentRedirectTo } from '../lib/supabase';
 import type { AuthUser } from '../lib/auth';
 import { detectStandalone } from '../lib/pwa';
 import { AuthSetupCard } from '../components/AuthSetupCard';
+import { LinkLoginForm } from '../components/LinkLoginForm';
+import { PasswordLoginForm } from '../components/PasswordLoginForm';
 import { ArrowLeftIcon, ArrowRightIcon } from '../components/Icons';
 
-type Busy = null | 'send' | 'link' | 'verify';
+type Tab = 'password' | 'link';
 
 function takeStoredError(): string | null {
   try {
@@ -27,55 +21,10 @@ function takeStoredError(): string | null {
 }
 
 export function LoginView({ user, configured }: { user: AuthUser | null; configured: boolean }) {
-  const [email, setEmail] = useState('');
-  const [link, setLink] = useState('');
-  const [code, setCode] = useState('');
-  const [sent, setSent] = useState(false);
-  const [showCode, setShowCode] = useState(false);
-  const [busy, setBusy] = useState<Busy>(null);
+  const [tab, setTab] = useState<Tab>('password');
   const [error, setError] = useState<string | null>(takeStoredError);
   const [googleBusy, setGoogleBusy] = useState(false);
   const standalone = detectStandalone();
-
-  async function handleSend(event: FormEvent) {
-    event.preventDefault();
-    setError(null);
-    setBusy('send');
-    try {
-      await sendMagicLink(email, currentRedirectTo());
-      setSent(true);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function handleLink(event: FormEvent) {
-    event.preventDefault();
-    setError(null);
-    setBusy('link');
-    try {
-      await signInWithLoginLink(link);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function handleVerify(event: FormEvent) {
-    event.preventDefault();
-    setError(null);
-    setBusy('verify');
-    try {
-      await verifyEmailCode(email, code);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
-    } finally {
-      setBusy(null);
-    }
-  }
 
   async function handleGoogle() {
     setError(null);
@@ -138,151 +87,52 @@ export function LoginView({ user, configured }: { user: AuthUser | null; configu
           </section>
         ) : (
           <section className="rounded-xl border border-line bg-surface p-5 sm:p-6">
-            {standalone && (
-              <p className="mb-4 rounded-xl border border-accent/30 bg-accent-soft/30 px-3.5 py-2.5 text-xs leading-relaxed text-ink">
-                Вы в установленном приложении. Ссылка из письма откроет Coursewright в браузере, а
-                не здесь. Скопируйте её из письма и вставьте ниже — вход произойдёт в приложении.
-              </p>
-            )}
+            <div
+              role="tablist"
+              aria-label="Способ входа"
+              className="mb-4 grid grid-cols-2 gap-1 rounded-xl border border-line bg-paper p-1 text-xs"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'password'}
+                onClick={() => setTab('password')}
+                className={
+                  tab === 'password'
+                    ? 'rounded-lg bg-surface px-3 py-2 font-medium text-ink shadow-sm'
+                    : 'rounded-lg px-3 py-2 text-muted transition hover:text-ink'
+                }
+              >
+                Пароль
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'link'}
+                onClick={() => setTab('link')}
+                className={
+                  tab === 'link'
+                    ? 'rounded-lg bg-surface px-3 py-2 font-medium text-ink shadow-sm'
+                    : 'rounded-lg px-3 py-2 text-muted transition hover:text-ink'
+                }
+              >
+                Ссылка из письма
+              </button>
+            </div>
 
-            {sent ? (
-              <div className="space-y-4">
-                <p
-                  role="status"
-                  className="rounded-xl border border-accent/30 bg-accent-soft/40 px-3.5 py-2.5 text-sm leading-relaxed text-ink"
-                >
-                  Письмо отправлено на <span className="font-medium break-all">{email}</span>.
+            <div className={tab === 'password' ? '' : 'hidden'}>
+              {standalone && (
+                <p className="mb-4 rounded-xl border border-accent/30 bg-accent-soft/30 px-3.5 py-2.5 text-xs leading-relaxed text-ink">
+                  Вы в установленном приложении: вход по паролю работает здесь же и не требует
+                  писем.
                 </p>
+              )}
+              <PasswordLoginForm />
+            </div>
 
-                <form onSubmit={handleLink} className="space-y-3">
-                  <label className="block text-sm">
-                    <span className="text-xs text-muted">Ссылка из письма</span>
-                    <textarea
-                      required
-                      autoFocus
-                      rows={3}
-                      value={link}
-                      onChange={(event) => setLink(event.target.value)}
-                      placeholder="Вставьте ссылку целиком"
-                      className="mt-1 w-full resize-none rounded-xl border border-line bg-paper px-3.5 py-2.5 font-mono text-xs leading-relaxed outline-none transition focus:border-accent"
-                    />
-                  </label>
-
-                  <button
-                    type="submit"
-                    disabled={busy === 'link' || !link.trim()}
-                    className="w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-on-accent transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {busy === 'link' ? 'Проверяем ссылку…' : 'Войти по ссылке'}
-                  </button>
-
-                  <p className="text-[11px] leading-relaxed text-muted">
-                    Не нажимайте ссылку в письме, а скопируйте её и вставьте здесь. Так вход
-                    произойдёт в этом приложении, а не в браузере. Письмо можно вставлять целиком.
-                  </p>
-                </form>
-
-                <div>
-                  <button
-                    type="button"
-                    onClick={() => setShowCode((value) => !value)}
-                    className="text-xs text-accent transition hover:underline"
-                  >
-                    {showCode ? 'Скрыть вход по коду' : 'Есть код из письма?'}
-                  </button>
-
-                  {showCode && (
-                    <form onSubmit={handleVerify} className="mt-3 space-y-3">
-                      <label className="block text-sm">
-                        <span className="text-xs text-muted">Код из письма</span>
-                        <input
-                          type="text"
-                          required
-                          inputMode="numeric"
-                          autoComplete="one-time-code"
-                          pattern="[0-9]{6,10}"
-                          maxLength={10}
-                          value={code}
-                          onChange={(event) =>
-                            setCode(event.target.value.replace(/\D/g, '').slice(0, 10))
-                          }
-                          placeholder="123456"
-                          className="mt-1 w-full rounded-xl border border-line bg-paper px-3.5 py-2.5 font-mono text-lg tracking-[0.3em] outline-none transition focus:border-accent"
-                        />
-                      </label>
-
-                      <button
-                        type="submit"
-                        disabled={busy === 'verify' || !isEmailCodeComplete(code)}
-                        className="w-full rounded-lg border border-line bg-paper px-4 py-2.5 text-sm font-medium text-ink transition hover:border-accent/50 disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        {busy === 'verify' ? 'Проверяем код…' : 'Войти по коду'}
-                      </button>
-
-                      <p className="text-[11px] leading-relaxed text-muted">
-                        Код появляется в письме, только если в шаблоне Supabase добавлен{' '}
-                        <code className="rounded bg-paper px-1 py-0.5">{'{{ .Token }}'}</code>. Без
-                        правки шаблонов используйте ссылку.
-                      </p>
-                    </form>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSent(false);
-                      setLink('');
-                      setCode('');
-                      setShowCode(false);
-                      setError(null);
-                    }}
-                    className="text-muted transition hover:text-ink"
-                  >
-                    Изменить почту
-                  </button>
-                  <button
-                    type="button"
-                    onClick={(event) => {
-                      void handleSend(event);
-                    }}
-                    disabled={busy === 'send'}
-                    className="text-accent transition hover:underline disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {busy === 'send' ? 'Отправляем…' : 'Отправить письмо ещё раз'}
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <form onSubmit={handleSend} className="space-y-3">
-                <label className="block text-sm">
-                  <span className="text-xs text-muted">Почта</span>
-                  <input
-                    type="email"
-                    required
-                    autoComplete="email"
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                    placeholder="you@example.com"
-                    className="mt-1 w-full rounded-xl border border-line bg-paper px-3.5 py-2.5 text-sm outline-none transition focus:border-accent"
-                  />
-                </label>
-
-                <button
-                  type="submit"
-                  disabled={busy === 'send'}
-                  className="w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-on-accent transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {busy === 'send' ? 'Отправляем…' : 'Прислать ссылку для входа'}
-                </button>
-
-                <p className="text-[11px] leading-relaxed text-muted">
-                  Пароля нет: пришлём письмо со ссылкой. На следующем шаге её можно вставить сюда,
-                  чтобы войти прямо в приложении.
-                </p>
-              </form>
-            )}
+            <div className={tab === 'link' ? '' : 'hidden'}>
+              <LinkLoginForm standalone={standalone} />
+            </div>
 
             {error && (
               <p
@@ -308,9 +158,15 @@ export function LoginView({ user, configured }: { user: AuthUser | null; configu
               {googleBusy ? 'Открываем Google…' : 'Войти через Google'}
             </button>
 
+            {standalone && (
+              <p className="mt-2 text-[11px] leading-relaxed text-muted">
+                Google откроется в браузере: сессия появится в Safari, а не в приложении. Для
+                установленного приложения используйте пароль.
+              </p>
+            )}
+
             <p className="mt-4 text-xs leading-relaxed text-muted">
-              Пароля нет: присылаем ссылку или код. Ключ OpenRouter остаётся отдельно и в аккаунт не
-              попадает.
+              Ключ OpenRouter остаётся отдельно и в аккаунт не попадает.
             </p>
           </section>
         )}
@@ -319,7 +175,7 @@ export function LoginView({ user, configured }: { user: AuthUser | null; configu
           <section className="rounded-xl border border-line bg-surface p-5">
             <h2 className="font-display text-lg">Что будет дальше</h2>
             <ul className="mt-3 space-y-2 text-xs leading-relaxed text-muted">
-              <li>Вход по ссылке из письма, по коду или через Google.</li>
+              <li>Вход по паролю, по ссылке из письма или через Google.</li>
               <li>Сессия хранится в браузере и переживает перезагрузку.</li>
               <li>Курсы, прогресс, заметки и расписание синхронизируются через Supabase.</li>
               <li>Без аккаунта всё работает локально, как раньше.</li>

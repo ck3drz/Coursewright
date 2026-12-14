@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   describeAuthError,
   isEmailCodeComplete,
+  MIN_PASSWORD_LENGTH,
   normalizeEmailCode,
   parseLoginLink,
   readAuthCode,
   readAuthError,
+  validatePassword,
 } from './auth';
 import { authRedirectTo } from './supabase';
 
@@ -39,6 +41,22 @@ describe('describeAuthError', () => {
     expect(describeAuthError('TypeError: Failed to fetch')).toContain('Нет связи с Supabase');
   });
 
+  it('объясняет слабый пароль', () => {
+    expect(describeAuthError('Password should be at least 6 characters')).toContain(
+      String(MIN_PASSWORD_LENGTH),
+    );
+  });
+
+  it('объясняет, что новый пароль совпадает со старым', () => {
+    expect(describeAuthError('New password should be different from the old password')).toContain(
+      'совпадает с текущим',
+    );
+  });
+
+  it('объясняет недоставленное письмо без SMTP', () => {
+    expect(describeAuthError('Email address not authorized')).toContain('нет своего SMTP');
+  });
+
   it('оставляет незнакомый текст для диагностики', () => {
     expect(describeAuthError('Something odd')).toBe('Не получилось войти: Something odd');
   });
@@ -70,6 +88,28 @@ describe('readAuthCode', () => {
 
   it('возвращает null без кода', () => {
     expect(readAuthCode('?error=denied')).toBeNull();
+  });
+});
+
+describe('validatePassword', () => {
+  it('просит задать пароль', () => {
+    expect(validatePassword('')).toBe('Задайте пароль.');
+    expect(validatePassword('   ')).toBe('Задайте пароль.');
+  });
+
+  it('отклоняет короткий пароль', () => {
+    expect(validatePassword('1234567')).toBe(
+      `Пароль должен быть не короче ${MIN_PASSWORD_LENGTH} символов.`,
+    );
+  });
+
+  it('принимает пароль нужной длины', () => {
+    expect(validatePassword('12345678')).toBeNull();
+    expect(validatePassword('длинный пароль')).toBeNull();
+  });
+
+  it('не обрезает пробелы внутри пароля', () => {
+    expect(validatePassword(' pass word ')).toBeNull();
   });
 });
 
