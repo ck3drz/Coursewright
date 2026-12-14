@@ -10,6 +10,7 @@ import { useAuth } from './lib/useAuth';
 import { createDemoCourse, DEMO_COURSE_ID } from './data/demo';
 import { Header } from './components/Header';
 import { CourseSidebar } from './components/CourseSidebar';
+import { MobileNav } from './components/MobileNav';
 import { Footer } from './components/Footer';
 import { AboutView } from './views/AboutView';
 import { LandingView } from './views/LandingView';
@@ -389,7 +390,7 @@ export default function App() {
   );
 
   return (
-    <div className={`flex min-h-dvh flex-col ${courseWorkspace ? (sidebarCollapsed ? 'lg:pl-16' : 'lg:pl-72') : ''}`}>
+    <div className={`flex min-h-dvh flex-col pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0 ${courseWorkspace ? (sidebarCollapsed ? 'lg:pl-16' : 'lg:pl-72') : ''}`}>
       {courseWorkspace ? (
         <>
           <CourseSidebar
@@ -558,6 +559,7 @@ export default function App() {
         onDismiss={sync.dismissConflicts}
       />
       <Footer />
+      <MobileNav route={route} user={auth.user} authEnabled={auth.configured} />
     </div>
   );
 }

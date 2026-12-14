@@ -225,3 +225,19 @@ export function LessonTypeIcon({ type, className }: { type: LessonType; classNam
       return <BookIcon className={className} />;
   }
 }
+
+export function UserIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0" />
+    </Svg>
+  );
+}
+
+export function MoreIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M5 12h.01M12 12h.01M19 12h.01" />
+    </Svg>
+  );
+}

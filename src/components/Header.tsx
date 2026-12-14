@@ -32,7 +32,7 @@ export function Header({
     setTheme(nextTheme);
   }
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-surface">
+    <header className="sticky top-0 z-40 border-b border-line bg-surface pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 px-5 sm:flex-nowrap sm:px-8">
         <a
           href="#/"
@@ -45,13 +45,13 @@ export function Header({
 
         <a
           href="#/import"
-          className="order-2 inline-flex min-h-11 items-center rounded-lg bg-accent px-3.5 text-sm font-medium text-on-accent transition hover:bg-accent-strong sm:order-3"
+          className="order-2 hidden min-h-11 items-center rounded-lg bg-accent px-3.5 text-sm font-medium text-on-accent transition hover:bg-accent-strong md:inline-flex md:order-3"
         >
           Добавить курс
         </a>
 
         <nav
-          className="order-3 -mx-5 flex w-full items-center gap-5 overflow-x-auto px-5 pb-1 sm:order-2 sm:mx-0 sm:w-auto sm:gap-6 sm:overflow-visible sm:px-0 sm:pb-0"
+          className="order-3 hidden w-full items-center gap-6 md:order-2 md:flex md:w-auto"
           aria-label="Основная навигация"
         >
           <a href="#/" className={linkClass(inLibrary)} aria-current={inLibrary ? 'page' : undefined}>

@@ -19,6 +19,14 @@ export function ImportView({ onImport }: { onImport: (course: CourseBlueprint) =
         Все курсы
       </a>
 
+      <a
+        href="#/ai"
+        className="mt-5 flex items-center justify-between gap-3 rounded-md bg-accent px-4 py-2.5 text-sm font-medium text-on-accent transition hover:bg-accent-strong"
+      >
+        Сгенерировать курс с AI
+        <ArrowRightIcon className="h-4 w-4" />
+      </a>
+
       <h1 className="mt-4 font-display text-4xl tracking-tight sm:text-5xl">Импорт курса</h1>
       <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted">
         Вставьте JSON, который вернула нейросеть. Это может быть полный курс или каркас без
