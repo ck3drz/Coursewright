@@ -35,3 +35,12 @@ export const TYPE_STYLE: Record<LessonType, string> = {
   project: 'bg-[#f7e7df] text-[#8a4a31]',
   resource: 'bg-[#eceee8] text-[#4d5548]',
 };
+
+export const TYPE_TINT: Record<LessonType, string> = {
+  reading: 'bg-tint-reading',
+  video: 'bg-tint-video',
+  exercise: 'bg-tint-exercise',
+  quiz: 'bg-tint-quiz',
+  project: 'bg-tint-project',
+  resource: 'bg-tint-resource',
+};
