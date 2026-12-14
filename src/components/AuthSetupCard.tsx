@@ -26,15 +26,12 @@ export function AuthSetupCard() {
           <code className="rounded bg-paper px-1 py-0.5 text-xs">VITE_SUPABASE_ANON_KEY</code>.
         </li>
         <li>
-          <span className="font-medium">3.</span> В{' '}
-          <span className="whitespace-nowrap">Authentication → Email Templates</span> добавьте{' '}
+          <span className="font-medium">3.</span> Добавьте адрес сайта в Redirect URLs Supabase и
+          включите провайдер Google, если он нужен. Шаблоны писем менять не обязательно: ссылку из
+          письма можно вставить на экране входа вручную. Код в письме появится только после
+          настройки своего SMTP и добавления{' '}
           <code className="rounded bg-paper px-1 py-0.5 text-xs">{'{{ .Token }}'}</code> в шаблоны
-          Magic Link и Confirm signup — без него в письме не будет кода для входа в установленное
-          приложение.
-        </li>
-        <li>
-          <span className="font-medium">4.</span> Добавьте адрес сайта в Redirect URLs Supabase и
-          включите провайдер Google, если он нужен.
+          Magic Link и Confirm signup.
         </li>
       </ol>
 
