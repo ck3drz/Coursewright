@@ -4,91 +4,33 @@ import { isDone, lessonKey, moduleStats } from '../lib/plan';
 import { lessonHref } from '../lib/routes';
 import { TYPE_LABEL, TYPE_TINT } from '../lib/lessonTypes';
 import { Logo } from './Logo';
-import { BookIcon, CheckIcon, CodeIcon, PlusIcon, SparkIcon } from './Icons';
+import { BookIcon, CheckIcon, CodeIcon, SparkIcon } from './Icons';
 
 interface CourseSidebarProps {
   courseTitle: string;
   course?: Course;
   progress?: CourseProgress;
   current?: { moduleIndex: number; lessonIndex: number };
+  collapsed: boolean;
+  onToggle: () => void;
 }
 
-function CourseOutline({
-  course,
-  progress,
-  current,
-}: {
-  course: Course;
-  progress?: CourseProgress;
-  current?: { moduleIndex: number; lessonIndex: number };
-}) {
-  const currentRef = useRef<HTMLAnchorElement | null>(null);
-  const currentModule = current?.moduleIndex;
-  const currentLesson = current?.lessonIndex;
-
-  useEffect(() => {
-    currentRef.current?.scrollIntoView({ block: 'nearest' });
-  }, [currentModule, currentLesson]);
-
+function ChevronIcon({ className, direction }: { className?: string; direction: 'down' | 'left' | 'right' }) {
+  const rotate = direction === 'down' ? 'rotate(0deg)' : direction === 'left' ? 'rotate(90deg)' : 'rotate(-90deg)';
   return (
-    <nav aria-label="Оглавление курса" className="mt-3">
-      <ol className="space-y-5">
-        {course.modules.map((module, moduleIndex) => {
-          const stats = moduleStats(course, moduleIndex, progress);
-          return (
-            <li key={moduleIndex}>
-              <div className="flex items-baseline justify-between gap-2 text-sm">
-                <span className="min-w-0 font-medium text-ink">
-                  <span className="mr-1.5 text-xs tabular-nums text-subtle">
-                    {String(moduleIndex + 1).padStart(2, '0')}
-                  </span>
-                  {module.title}
-                </span>
-                <span className="shrink-0 text-xs tabular-nums text-subtle">
-                  {stats.done}/{stats.total}
-                </span>
-              </div>
-              <ol className="ml-2 mt-2 space-y-0.5 border-l border-line pl-3">
-                {module.lessons.map((lesson, lessonIndex) => {
-                  const done = isDone(progress, lessonKey(moduleIndex, lessonIndex));
-                  const active = currentModule === moduleIndex && currentLesson === lessonIndex;
-                  return (
-                    <li key={lessonIndex}>
-                      <a
-                        ref={active ? currentRef : undefined}
-                        href={lessonHref(course.id, moduleIndex, lessonIndex)}
-                        aria-current={active ? 'step' : undefined}
-                        className={[
-                          'flex min-h-10 items-center gap-2.5 rounded-lg px-2 py-1.5 text-[13px] leading-snug transition-shadow',
-                          TYPE_TINT[lesson.type],
-                          active ? 'font-medium text-ink ring-1 ring-accent' : done ? 'text-muted hover:ring-1 hover:ring-line' : 'text-ink hover:ring-1 hover:ring-line',
-                        ].join(' ')}
-                      >
-                        <span
-                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
-                            done ? 'border-accent bg-accent text-on-accent' : 'border-subtle'
-                          }`}
-                          aria-hidden="true"
-                        >
-                          {done && <CheckIcon className="h-2.5 w-2.5" />}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block">{lesson.title}</span>
-                          <span className="block text-[11px] text-subtle">
-                            {TYPE_LABEL[lesson.type]} · {lesson.estimated_minutes} мин
-                          </span>
-                        </span>
-                        <span className="sr-only">{done ? 'выполнено' : 'не выполнено'}</span>
-                      </a>
-                    </li>
-                  );
-                })}
-              </ol>
-            </li>
-          );
-        })}
-      </ol>
-    </nav>
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      style={{ transform: rotate }}
+      aria-hidden="true"
+    >
+      <path d="M6 9l6 6 6-6" />
+    </svg>
   );
 }
 
@@ -108,9 +50,7 @@ function SideLink({
       href={href}
       className={[
         'flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition-colors',
-        active
-          ? 'bg-accent-soft font-medium text-accent'
-          : 'text-muted hover:bg-paper hover:text-ink',
+        active ? 'bg-accent-soft font-medium text-accent' : 'text-muted hover:bg-paper hover:text-ink',
       ].join(' ')}
     >
       <span className={active ? 'text-accent' : 'text-muted'}>{icon}</span>
@@ -119,62 +59,211 @@ function SideLink({
   );
 }
 
-export function CourseSidebar({ courseTitle, course, progress, current }: CourseSidebarProps) {
-  const [outlineOpen, setOutlineOpen] = useState(true);
+function CourseOutline({
+  course,
+  progress,
+  current,
+}: {
+  course: Course;
+  progress?: CourseProgress;
+  current?: { moduleIndex: number; lessonIndex: number };
+}) {
+  const currentRef = useRef<HTMLAnchorElement | null>(null);
+  const currentModule = current?.moduleIndex;
+  const currentLesson = current?.lessonIndex;
+  const [closedModules, setClosedModules] = useState<Record<number, boolean>>({});
+
+  useEffect(() => {
+    if (currentModule === undefined) return;
+    setClosedModules((prev) => (prev[currentModule] ? { ...prev, [currentModule]: false } : prev));
+  }, [currentModule]);
+
+  useEffect(() => {
+    currentRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [currentModule, currentLesson]);
+
+  function toggleModule(moduleIndex: number) {
+    setClosedModules((prev) => ({ ...prev, [moduleIndex]: !prev[moduleIndex] }));
+  }
+
   return (
-    <aside className="fixed inset-y-0 left-0 z-40 hidden w-72 flex-col overflow-y-auto border-r border-line bg-paper/95 px-5 py-6 lg:flex">
-      <a href="#/" className="flex items-center gap-3" aria-label="Coursewright — на главную">
-        <Logo className="h-8 w-8" />
-        <span className="font-display text-[1.2rem] leading-none tracking-tight text-ink">
-          Coursewright
-        </span>
-      </a>
-      <p className="mt-2 text-[10px] text-muted">Личный курс</p>
-
-      <nav className="mt-8 space-y-1" aria-label="Основная навигация">
-        <SideLink href="#/" active icon={<BookIcon className="h-4 w-4" />}>
-          Главная
-        </SideLink>
-        <SideLink href="#/format" icon={<CodeIcon className="h-4 w-4" />}>
-          Формат
-        </SideLink>
-        <SideLink href="#/ai" icon={<SparkIcon className="h-4 w-4" />}>
-          AI-режим
-        </SideLink>
-      </nav>
-
-      <div className="mt-8 border-t border-line pt-6">
-        <p className="text-[10px] text-muted">Открыт курс</p>
-        <p className="mt-2 line-clamp-4 font-display text-[1.05rem] leading-snug text-ink">
-          {courseTitle}
-        </p>
-        {course && (
-          <div className="mt-6">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] text-muted">Оглавление</span>
+    <nav aria-label="Оглавление курса" className="mt-3">
+      <ol className="space-y-4">
+        {course.modules.map((module, moduleIndex) => {
+          const stats = moduleStats(course, moduleIndex, progress);
+          const closed = Boolean(closedModules[moduleIndex]);
+          return (
+            <li key={moduleIndex}>
               <button
                 type="button"
-                onClick={() => setOutlineOpen((open) => !open)}
-                aria-expanded={outlineOpen}
-                className="rounded-md px-2 py-1 text-xs text-muted transition-colors hover:bg-paper hover:text-ink"
+                onClick={() => toggleModule(moduleIndex)}
+                aria-expanded={!closed}
+                className="flex w-full items-baseline justify-between gap-2 rounded-md px-1 py-1 text-left text-sm transition-colors hover:bg-paper"
               >
-                {outlineOpen ? 'Скрыть' : 'Показать'}
+                <span className="min-w-0 font-medium text-ink">
+                  <span className="mr-1.5 text-xs tabular-nums text-subtle">
+                    {String(moduleIndex + 1).padStart(2, '0')}
+                  </span>
+                  {module.title}
+                </span>
+                <span className="flex shrink-0 items-center gap-1.5 text-xs tabular-nums text-subtle">
+                  {stats.done}/{stats.total}
+                  <ChevronIcon className="h-3.5 w-3.5" direction={closed ? 'right' : 'down'} />
+                </span>
               </button>
-            </div>
-            {outlineOpen && <CourseOutline course={course} progress={progress} current={current} />}
-          </div>
-        )}
+              {!closed && (
+                <ol className="ml-2 mt-2 space-y-0.5 border-l border-line pl-3">
+                  {module.lessons.map((lesson, lessonIndex) => {
+                    const done = isDone(progress, lessonKey(moduleIndex, lessonIndex));
+                    const active = currentModule === moduleIndex && currentLesson === lessonIndex;
+                    return (
+                      <li key={lessonIndex}>
+                        <a
+                          ref={active ? currentRef : undefined}
+                          href={lessonHref(course.id, moduleIndex, lessonIndex)}
+                          aria-current={active ? 'step' : undefined}
+                          className={[
+                            'flex min-h-10 items-center gap-2.5 rounded-lg px-2 py-1.5 text-[13px] leading-snug transition-shadow',
+                            TYPE_TINT[lesson.type],
+                            active
+                              ? 'font-medium text-ink ring-1 ring-accent'
+                              : done
+                                ? 'text-muted hover:ring-1 hover:ring-line'
+                                : 'text-ink hover:ring-1 hover:ring-line',
+                          ].join(' ')}
+                        >
+                          <span
+                            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                              done ? 'border-accent bg-accent text-on-accent' : 'border-subtle'
+                            }`}
+                            aria-hidden="true"
+                          >
+                            {done && <CheckIcon className="h-2.5 w-2.5" />}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block">{lesson.title}</span>
+                            <span className="block text-[11px] text-subtle">
+                              {TYPE_LABEL[lesson.type]} · {lesson.estimated_minutes} мин
+                            </span>
+                          </span>
+                          <span className="sr-only">{done ? 'выполнено' : 'не выполнено'}</span>
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
+export function CourseSidebar({
+  courseTitle,
+  course,
+  progress,
+  current,
+  collapsed,
+  onToggle,
+}: CourseSidebarProps) {
+  if (collapsed) {
+    return (
+      <aside
+        className="fixed inset-y-0 left-0 z-40 hidden w-16 flex-col items-center gap-5 overflow-hidden border-r border-line bg-paper/95 py-5 lg:flex"
+        aria-label="Боковое меню свёрнуто"
+      >
+        <a href="#/" aria-label="Coursewright — на главную">
+          <Logo className="h-7 w-7" />
+        </a>
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-label="Развернуть боковое меню"
+          aria-expanded={false}
+          className="flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-paper hover:text-ink"
+        >
+          <ChevronIcon className="h-4 w-4" direction="right" />
+        </button>
+        <nav className="flex flex-col items-center gap-1" aria-label="Основная навигация">
+          <a
+            href="#/"
+            aria-label="Главная"
+            title="Главная"
+            className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent-soft text-accent"
+          >
+            <BookIcon className="h-4 w-4" />
+          </a>
+          <a
+            href="#/format"
+            aria-label="Формат"
+            title="Формат"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-paper hover:text-ink"
+          >
+            <CodeIcon className="h-4 w-4" />
+          </a>
+          <a
+            href="#/ai"
+            aria-label="AI-режим"
+            title="AI-режим"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-paper hover:text-ink"
+          >
+            <SparkIcon className="h-4 w-4" />
+          </a>
+        </nav>
+        <p
+          className="mt-2 max-h-64 overflow-hidden whitespace-nowrap text-sm text-ink [writing-mode:vertical-rl] rotate-180"
+          title={courseTitle}
+        >
+          {courseTitle}
+        </p>
+      </aside>
+    );
+  }
+
+  return (
+    <aside className="fixed inset-y-0 left-0 z-40 hidden w-72 flex-col overflow-hidden border-r border-line bg-paper/95 px-5 py-6 lg:flex">
+      <div className="shrink-0">
+        <div className="flex items-start justify-between gap-3">
+          <a href="#/" className="flex items-center gap-3" aria-label="Coursewright — на главную">
+            <Logo className="h-8 w-8" />
+            <span className="font-display text-[1.2rem] leading-none tracking-tight text-ink">Coursewright</span>
+          </a>
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-label="Свернуть боковое меню"
+            aria-expanded
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-paper hover:text-ink"
+          >
+            <ChevronIcon className="h-4 w-4" direction="left" />
+          </button>
+        </div>
+        <p className="mt-2 text-[10px] text-muted">Личный курс</p>
       </div>
 
-      <div className="mt-auto space-y-2 pt-8">
-        <a
-          href="#/import"
-          className="flex items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-on-accent transition hover:bg-accent-strong"
-        >
-          <PlusIcon className="h-4 w-4" />
-          Новый курс
-        </a>
-        <p className="text-[11px] leading-relaxed text-muted">
+      <div className="min-h-0 flex-1 overflow-y-auto pb-4 pt-6">
+        <nav className="space-y-1" aria-label="Основная навигация">
+          <SideLink href="#/" active icon={<BookIcon className="h-4 w-4" />}>
+            Главная
+          </SideLink>
+          <SideLink href="#/format" icon={<CodeIcon className="h-4 w-4" />}>
+            Формат
+          </SideLink>
+          <SideLink href="#/ai" icon={<SparkIcon className="h-4 w-4" />}>
+            AI-режим
+          </SideLink>
+        </nav>
+
+        <div className="mt-8 border-t border-line pt-6">
+          <p className="text-[10px] text-muted">Открыт курс</p>
+          <p className="mt-2 line-clamp-4 font-display text-[1.05rem] leading-snug text-ink">{courseTitle}</p>
+          {course && <CourseOutline course={course} progress={progress} current={current} />}
+        </div>
+
+        <p className="mt-8 text-[11px] leading-relaxed text-muted">
           Прогресс, заметки и блоки хранятся в этом браузере.
         </p>
       </div>

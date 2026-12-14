@@ -75,6 +75,7 @@ function NotFoundView({ message }: { message?: string }) {
 
 export default function App() {
   const [state, setState] = useState<AppState>(() => loadState());
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [activeUserId, setActiveUserId] = useState<string | null>(null);
   const [accountLoadError, setAccountLoadError] = useState<string | null>(null);
   const [localStorageError, setLocalStorageError] = useState<string | null>(null);
@@ -385,7 +386,7 @@ export default function App() {
   );
 
   return (
-    <div className={`flex min-h-dvh flex-col ${courseWorkspace ? 'lg:pl-72' : ''}`}>
+    <div className={`flex min-h-dvh flex-col ${courseWorkspace ? (sidebarCollapsed ? 'lg:pl-16' : 'lg:pl-72') : ''}`}>
       {courseWorkspace ? (
         <>
           <CourseSidebar
@@ -397,6 +398,8 @@ export default function App() {
                 ? { moduleIndex: lessonRoute.moduleIndex, lessonIndex: lessonRoute.lessonIndex }
                 : undefined
             }
+            collapsed={sidebarCollapsed}
+            onToggle={() => setSidebarCollapsed((value) => !value)}
           />
           <div className="lg:hidden">
             <Header route={route} user={auth.user} authEnabled={auth.configured} />
