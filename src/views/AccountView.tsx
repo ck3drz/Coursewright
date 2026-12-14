@@ -4,6 +4,7 @@ import { signOut } from '../lib/auth';
 import { AuthSetupCard } from '../components/AuthSetupCard';
 import { ArrowLeftIcon, ArrowRightIcon } from '../components/Icons';
 import { InstallCard } from '../components/InstallCard';
+import { PasswordCard } from '../components/PasswordCard';
 import type { CloudSyncStatus } from '../lib/useCloudSync';
 import type { PwaState } from '../lib/usePwaUpdate';
 import { detectStandalone } from '../lib/pwa';
@@ -72,8 +73,8 @@ export function AccountView({
           </a>
           {detectStandalone() && (
             <p className="mt-3 text-xs leading-relaxed text-muted">
-              Вы в установленном приложении: скопируйте ссылку из письма и вставьте её на экране
-              входа — так сессия появится здесь, а не в браузере.
+              Вы в установленном приложении: входите по паролю — он работает здесь же и не требует
+              писем.
             </p>
           )}
         </section>
@@ -89,6 +90,8 @@ export function AccountView({
               </div>
             </dl>
           </section>
+
+          <PasswordCard />
 
           <section className="rounded-xl border border-line bg-surface p-5 sm:p-6">
             <h2 className="font-display text-lg">Синхронизация</h2>

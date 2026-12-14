@@ -26,9 +26,15 @@ export function AuthSetupCard() {
           <code className="rounded bg-paper px-1 py-0.5 text-xs">VITE_SUPABASE_ANON_KEY</code>.
         </li>
         <li>
-          <span className="font-medium">3.</span> Добавьте адрес сайта в Redirect URLs Supabase и
-          включите провайдер Google, если он нужен. Шаблоны писем менять не обязательно: ссылку из
-          письма можно вставить на экране входа вручную. Если правка шаблонов доступна, добавьте{' '}
+          <span className="font-medium">3.</span> В{' '}
+          <span className="whitespace-nowrap">Authentication → Providers → Email</span> выключите{' '}
+          <span className="whitespace-nowrap">Confirm email</span>: тогда вход по паролю работает без
+          писем и без SMTP.
+        </li>
+        <li>
+          <span className="font-medium">4.</span> Добавьте адрес сайта в Redirect URLs и включите
+          провайдер Google, если он нужен. Ссылку из письма можно вставить на экране входа вручную;
+          если правка шаблонов доступна, добавьте{' '}
           <code className="rounded bg-paper px-1 py-0.5 text-xs">{'{{ .Token }}'}</code> в шаблоны
           Magic Link и Confirm signup — тогда в письме будет ещё и код.
         </li>

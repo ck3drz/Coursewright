@@ -8,6 +8,9 @@ export interface AuthUser {
 
 export const AUTH_ERROR_KEY = 'coursewright/auth-error';
 
+/** Supabase по умолчанию разрешает 6 символов; 8 — наш минимум. */
+export const MIN_PASSWORD_LENGTH = 8;
+
 export function toAuthUser(user: User | null | undefined): AuthUser | null {
   if (!user) return null;
   return { id: user.id, email: user.email ?? '' };
@@ -22,6 +25,22 @@ export function describeAuthError(message?: string | null): string {
   const has = (...needles: string[]) => needles.some((needle) => lower.includes(needle));
 
   if (has('invalid login credentials')) return 'Неверная почта или пароль.';
+  if (
+    has(
+      'password should be at least',
+      'password is too short',
+      'weak password',
+      'password too short',
+    )
+  ) {
+    return `Пароль слишком простой: нужно не меньше ${MIN_PASSWORD_LENGTH} символов.`;
+  }
+  if (has('different from the old password', 'same password')) {
+    return 'Новый пароль совпадает с текущим — задайте другой.';
+  }
+  if (has('email address not authorized')) {
+    return 'Этот адрес не может получить письмо: в Supabase нет своего SMTP. Входите по паролю.';
+  }
   if (has('token has expired or is invalid', 'invalid otp', 'otp expired', 'invalid token')) {
     return 'Код не подошёл или уже истёк. Запросите новый.';
   }
@@ -193,6 +212,54 @@ export async function signInWithLoginLink(input: string): Promise<void> {
       ? await client.auth.verifyOtp({ token_hash: parsed.tokenHash, type: parsed.type })
       : await client.auth.exchangeCodeForSession(parsed.code);
   if (result.error) throw new Error(describeAuthError(result.error.message));
+}
+
+/** Проверяет пароль до запроса: так пользователь видит ошибку сразу. */
+export function validatePassword(password: string): string | null {
+  if (!password.trim()) return 'Задайте пароль.';
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    return `Пароль должен быть не короче ${MIN_PASSWORD_LENGTH} символов.`;
+  }
+  return null;
+}
+
+export interface SignUpResult {
+  /** Проект требует подтверждения почты и не выдал сессию. */
+  needsConfirmation: boolean;
+}
+
+/**
+ * Регистрация по почте и паролю. Когда в Supabase выключено подтверждение
+ * почты, сессия выдаётся сразу и письмо не отправляется — это и нужно PWA.
+ */
+export async function signUpWithPassword(
+  email: string,
+  password: string,
+): Promise<SignUpResult> {
+  const problem = validatePassword(password);
+  if (problem) throw new Error(problem);
+  const client = await requireClient();
+  const { data, error } = await client.auth.signUp({ email: email.trim(), password });
+  if (error) throw new Error(describeAuthError(error.message));
+  return { needsConfirmation: !data.session };
+}
+
+export async function signInWithPassword(email: string, password: string): Promise<void> {
+  const client = await requireClient();
+  const { error } = await client.auth.signInWithPassword({
+    email: email.trim(),
+    password,
+  });
+  if (error) throw new Error(describeAuthError(error.message));
+}
+
+/** Меняет пароль текущего пользователя; сессия при этом сохраняется. */
+export async function updatePassword(password: string): Promise<void> {
+  const problem = validatePassword(password);
+  if (problem) throw new Error(problem);
+  const client = await requireClient();
+  const { error } = await client.auth.updateUser({ password });
+  if (error) throw new Error(describeAuthError(error.message));
 }
 
 export async function signInWithGoogle(redirectTo: string): Promise<void> {
