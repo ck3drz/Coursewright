@@ -89,7 +89,8 @@ export function AccountView({
               {syncStatus === 'syncing' && 'Синхронизируем…'}
               {syncStatus === 'synced' &&
                 `Синхронизировано${lastSyncedAt ? `: ${new Date(lastSyncedAt).toLocaleString('ru-RU')}` : ''}.`}
-              {syncStatus === 'conflict' && 'Нужен ваш выбор для конфликтующих изменений.'}
+              {syncStatus === 'conflict' &&
+                'Остальное синхронизировано; для спорных записей выбран ваш вариант — проверьте окно выбора.'}
               {syncStatus === 'error' && 'Не удалось синхронизировать изменения.'}
               {syncStatus === 'idle' && 'Синхронизация начнётся автоматически.'}
             </p>

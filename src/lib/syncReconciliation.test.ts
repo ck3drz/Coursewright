@@ -164,4 +164,27 @@ describe('reconcileAppState', () => {
     changedLocal.progress[course.id].notes['0.0'] = 'Изменилось после выбора';
     expect(reconcileAppState(base, changedLocal, remote, localChoice).conflicts).toHaveLength(1);
   });
+
+  it('keeps local additions while taking the cloud side of conflicted fields', () => {
+    const course = createCourse(demoBlueprint, 'import');
+    const base = state(course);
+    base.progress[course.id].notes['0.0'] = 'Исходная заметка';
+    const local = structuredClone(base);
+    local.progress[course.id].notes['0.0'] = 'Локальная правка';
+    local.progress[course.id].notes['0.1'] = 'Новая локальная заметка';
+    local.progress[course.id].done['0.2'] = true;
+    local.schedule[`${course.id}::0.0`] = '2026-12-20';
+    const remote = structuredClone(base);
+    remote.progress[course.id].notes['0.0'] = 'Облачная правка';
+
+    const localFirst = reconcileAppState(base, local, remote);
+    const cloudSafe = reconcileAppState(base, local, remote, {}, 'remote');
+
+    expect(localFirst.conflicts.map((conflict) => conflict.field)).toEqual(['note']);
+    expect(localFirst.state.progress[course.id].notes['0.0']).toBe('Локальная правка');
+    expect(cloudSafe.state.progress[course.id].notes['0.0']).toBe('Облачная правка');
+    expect(cloudSafe.state.progress[course.id].notes['0.1']).toBe('Новая локальная заметка');
+    expect(cloudSafe.state.progress[course.id].done['0.2']).toBe(true);
+    expect(cloudSafe.state.schedule[`${course.id}::0.0`]).toBe('2026-12-20');
+  });
 });

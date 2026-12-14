@@ -9,6 +9,23 @@ function statesEqual(left: AppState, right: AppState): boolean {
   return JSON.stringify(left) === JSON.stringify(right);
 }
 
+function toResolutions(
+  conflicts: SyncConflict[],
+  sideFor: (conflict: SyncConflict) => 'local' | 'remote',
+): ConflictResolutions {
+  const resolutions: ConflictResolutions = {};
+  for (const conflict of conflicts) {
+    resolutions[conflict.key] = {
+      side: sideFor(conflict),
+      local: conflict.local,
+      remote: conflict.remote,
+      ...(conflict.localGuard === undefined ? {} : { localGuard: conflict.localGuard }),
+      ...(conflict.remoteGuard === undefined ? {} : { remoteGuard: conflict.remoteGuard }),
+    };
+  }
+  return resolutions;
+}
+
 export function useCloudSync(
   userId: string | null,
   state: AppState,
@@ -62,15 +79,17 @@ export function useCloudSync(
           if (generation !== generationRef.current) continue;
 
           setConflicts(outcome.conflicts);
-          setChoices({});
+          const defaults: Record<string, 'local' | 'remote'> = {};
+          for (const conflict of outcome.conflicts) defaults[conflict.key] = 'local';
+          setChoices(defaults);
+          setState((current) =>
+            statesEqual(current, outcome.state) ? current : outcome.state,
+          );
           if (outcome.conflicts.length > 0) {
             setStatus('conflict');
           } else {
             setStatus('synced');
             setLastSyncedAt(outcome.syncedAt);
-            setState((current) =>
-              statesEqual(current, outcome.state) ? current : outcome.state,
-            );
           }
         } while (rerunRef.current);
       } catch (cause) {
@@ -103,11 +122,16 @@ export function useCloudSync(
   useEffect(() => {
     if (!userId || !ready) return;
     const onResume = () => requestSyncRef.current();
+    const onHidden = () => {
+      if (document.visibilityState === 'hidden') requestSyncRef.current();
+    };
     window.addEventListener('focus', onResume);
     window.addEventListener('online', onResume);
+    document.addEventListener('visibilitychange', onHidden);
     return () => {
       window.removeEventListener('focus', onResume);
       window.removeEventListener('online', onResume);
+      document.removeEventListener('visibilitychange', onHidden);
     };
   }, [userId, ready]);
 
@@ -124,24 +148,19 @@ export function useCloudSync(
     ) {
       return;
     }
-    const resolutions: ConflictResolutions = {};
-    for (const conflict of currentConflicts) {
-      resolutions[conflict.key] = {
-        side: currentChoices[conflict.key],
-        local: conflict.local,
-        remote: conflict.remote,
-        ...(conflict.localGuard === undefined ? {} : { localGuard: conflict.localGuard }),
-        ...(conflict.remoteGuard === undefined ? {} : { remoteGuard: conflict.remoteGuard }),
-      };
-    }
+    const resolutions = toResolutions(
+      currentConflicts,
+      (conflict) => currentChoices[conflict.key] ?? 'local',
+    );
     requestSync(resolutions);
   }, [requestSync]);
 
   const dismissConflicts = useCallback(() => {
-    setConflicts([]);
+    const currentConflicts = conflictsRef.current;
     setChoices({});
-    setStatus('conflict');
-  }, []);
+    if (currentConflicts.length === 0) return;
+    requestSync(toResolutions(currentConflicts, () => 'local'));
+  }, [requestSync]);
 
   return {
     status,
