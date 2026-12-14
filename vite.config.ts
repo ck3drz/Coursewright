@@ -89,4 +89,18 @@ export default defineConfig({
     environment: 'node',
     include: ['src/**/*.test.ts'],
   },
+  build: {
+    rollupOptions: {
+      output: {
+        // Основной чанк переваливал за 500 КБ: выносим React и Markdown
+        // в отдельные файлы, они меняются реже кода приложения.
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('/react') || id.includes('/scheduler')) return 'react';
+          if (id.includes('/marked') || id.includes('/dompurify')) return 'markdown';
+          return undefined;
+        },
+      },
+    },
+  },
 });
