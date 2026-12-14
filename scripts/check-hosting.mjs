@@ -207,4 +207,22 @@ if (!icons.some((icon) => icon.sizes === '512x512' && String(icon.purpose).inclu
   fail('В манифесте нет maskable-иконки 512x512.');
 }
 
-console.log('[hosting] CSP согласован, service worker и манифест на месте.');
+const ogImage = builtHtml.match(/<meta[^>]+property="og:image"[^>]+content="([^"]+)"/);
+if (!ogImage) {
+  fail('В dist/index.html нет og:image — ссылки в соцсетях останутся без картинки.');
+}
+const ogUrl = ogImage[1];
+if (ogUrl.includes('__SITE_URL__')) {
+  fail('В dist/index.html остался плейсхолдер __SITE_URL__ — не сработал siteUrlPlugin.');
+}
+if (!/^https?:\/\//.test(ogUrl)) {
+  fail('og:image должен быть абсолютным адресом: относительные пути соцсети не разрешают.');
+}
+const ogFile = resolve(root, 'dist', ogUrl.slice(ogUrl.lastIndexOf('/') + 1));
+if (!existsSync(ogFile)) fail(`og:image указывает на ${ogUrl}, но этого файла нет в dist.`);
+const ogSize = pngSize(ogFile);
+if (!ogSize || ogSize.width !== 1200 || ogSize.height !== 630) {
+  fail('og-image.png должен быть 1200x630 — иначе соцсети обрежут карточку.');
+}
+
+console.log('[hosting] CSP согласован, service worker, манифест и карточка для соцсетей на месте.');
