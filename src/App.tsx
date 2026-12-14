@@ -388,7 +388,16 @@ export default function App() {
     <div className={`flex min-h-dvh flex-col ${courseWorkspace ? 'lg:pl-60' : ''}`}>
       {courseWorkspace ? (
         <>
-          <CourseSidebar courseTitle={courseWorkspace.title} />
+          <CourseSidebar
+            courseTitle={courseWorkspace.title}
+            course={lessonRoute ? courseWorkspace : undefined}
+            progress={state.progress[courseWorkspace.id]}
+            current={
+              lessonRoute
+                ? { moduleIndex: lessonRoute.moduleIndex, lessonIndex: lessonRoute.lessonIndex }
+                : undefined
+            }
+          />
           <div className="lg:hidden">
             <Header route={route} user={auth.user} authEnabled={auth.configured} />
           </div>

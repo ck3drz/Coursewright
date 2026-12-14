@@ -1,9 +1,92 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
+import type { Course, CourseProgress } from '../types';
+import { isDone, lessonKey, moduleStats } from '../lib/plan';
+import { lessonHref } from '../lib/routes';
 import { Logo } from './Logo';
-import { BookIcon, CodeIcon, PlusIcon, SparkIcon } from './Icons';
+import { BookIcon, CheckIcon, CodeIcon, PlusIcon, SparkIcon } from './Icons';
 
 interface CourseSidebarProps {
   courseTitle: string;
+  course?: Course;
+  progress?: CourseProgress;
+  current?: { moduleIndex: number; lessonIndex: number };
+}
+
+function CourseOutline({
+  course,
+  progress,
+  current,
+}: {
+  course: Course;
+  progress?: CourseProgress;
+  current?: { moduleIndex: number; lessonIndex: number };
+}) {
+  const currentRef = useRef<HTMLAnchorElement | null>(null);
+  const currentModule = current?.moduleIndex;
+  const currentLesson = current?.lessonIndex;
+
+  useEffect(() => {
+    currentRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [currentModule, currentLesson]);
+
+  return (
+    <nav aria-label="Оглавление курса" className="mt-6">
+      <ol className="space-y-5">
+        {course.modules.map((module, moduleIndex) => {
+          const stats = moduleStats(course, moduleIndex, progress);
+          return (
+            <li key={moduleIndex}>
+              <div className="flex items-baseline justify-between gap-2 text-sm">
+                <span className="min-w-0 font-medium text-ink">
+                  <span className="mr-1.5 text-xs tabular-nums text-subtle">
+                    {String(moduleIndex + 1).padStart(2, '0')}
+                  </span>
+                  {module.title}
+                </span>
+                <span className="shrink-0 text-xs tabular-nums text-subtle">
+                  {stats.done}/{stats.total}
+                </span>
+              </div>
+              <ol className="ml-2 mt-2 space-y-0.5 border-l border-line pl-3">
+                {module.lessons.map((lesson, lessonIndex) => {
+                  const done = isDone(progress, lessonKey(moduleIndex, lessonIndex));
+                  const active = currentModule === moduleIndex && currentLesson === lessonIndex;
+                  return (
+                    <li key={lessonIndex}>
+                      <a
+                        ref={active ? currentRef : undefined}
+                        href={lessonHref(course.id, moduleIndex, lessonIndex)}
+                        aria-current={active ? 'step' : undefined}
+                        className={[
+                          'flex min-h-9 items-center gap-2.5 rounded-lg px-2 py-1.5 text-[13px] leading-snug transition-colors',
+                          active
+                            ? 'bg-accent-soft font-medium text-accent'
+                            : done
+                              ? 'text-muted hover:bg-paper hover:text-ink'
+                              : 'text-ink hover:bg-paper',
+                        ].join(' ')}
+                      >
+                        <span
+                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                            done ? 'border-accent bg-accent text-on-accent' : 'border-subtle'
+                          }`}
+                          aria-hidden="true"
+                        >
+                          {done && <CheckIcon className="h-2.5 w-2.5" />}
+                        </span>
+                        <span className="min-w-0 flex-1">{lesson.title}</span>
+                        <span className="sr-only">{done ? 'выполнено' : 'не выполнено'}</span>
+                      </a>
+                    </li>
+                  );
+                })}
+              </ol>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
 }
 
 function SideLink({
@@ -33,7 +116,7 @@ function SideLink({
   );
 }
 
-export function CourseSidebar({ courseTitle }: CourseSidebarProps) {
+export function CourseSidebar({ courseTitle, course, progress, current }: CourseSidebarProps) {
   return (
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col overflow-y-auto border-r border-line bg-paper/95 px-5 py-6 lg:flex">
       <a href="#/" className="flex items-center gap-3" aria-label="Coursewright — на главную">
@@ -61,6 +144,7 @@ export function CourseSidebar({ courseTitle }: CourseSidebarProps) {
         <p className="mt-2 line-clamp-4 font-display text-[1.05rem] leading-snug text-ink">
           {courseTitle}
         </p>
+        {course && <CourseOutline course={course} progress={progress} current={current} />}
       </div>
 
       <div className="mt-auto space-y-2 pt-8">
