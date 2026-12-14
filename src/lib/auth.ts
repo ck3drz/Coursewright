@@ -92,6 +92,25 @@ async function requireClient(): Promise<SupabaseClient> {
   return client;
 }
 
+/**
+ * Ошибка для вставленной ссылки: стандартный текст про «код» тут путает,
+ * а частая причина — почтовый клиент или его предпросмотр, который открыл
+ * ссылку раньше пользователя.
+ */
+export function describeLoginLinkError(message?: string | null): string {
+  const text = (message ?? '').toLowerCase();
+  const burned =
+    text.includes('token has expired or is invalid') ||
+    text.includes('invalid otp') ||
+    text.includes('otp expired') ||
+    text.includes('email link is invalid') ||
+    text.includes('link has expired');
+  if (burned) {
+    return 'Ссылка уже использована или устарела. Скорее всего, её открыл почтовый клиент или предпросмотр — запросите новую и вставьте, не открывая.';
+  }
+  return describeAuthError(message);
+}
+
 export async function sendMagicLink(email: string, redirectTo: string): Promise<void> {
   const client = await requireClient();
   const { error } = await client.auth.signInWithOtp({
@@ -211,7 +230,7 @@ export async function signInWithLoginLink(input: string): Promise<void> {
     parsed.kind === 'otp'
       ? await client.auth.verifyOtp({ token_hash: parsed.tokenHash, type: parsed.type })
       : await client.auth.exchangeCodeForSession(parsed.code);
-  if (result.error) throw new Error(describeAuthError(result.error.message));
+  if (result.error) throw new Error(describeLoginLinkError(result.error.message));
 }
 
 /** Проверяет пароль до запроса: так пользователь видит ошибку сразу. */

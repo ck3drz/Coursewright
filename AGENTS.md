@@ -7,7 +7,7 @@ Coursewright is a client-only React SPA that turns a Course Blueprint JSON into 
 - Node 22+ (required by `@supabase/supabase-js`) and pnpm. Install with `pnpm install`.
 - `pnpm dev` — Vite dev server at `http://localhost:5173`; `#/demo` opens the demo course.
 - `pnpm build` — runs `tsc --noEmit` then `vite build`. This is the typecheck; there is no separate lint or typecheck script and no ESLint/Prettier config.
-- `pnpm test` — Vitest, currently 121 tests.
+- `pnpm test` — Vitest, currently 126 tests.
   - Single file: `pnpm test src/lib/validate.test.ts`
   - Single test: `pnpm test -t "имя теста"`
 - `pnpm serve` — serves `dist` at `http://127.0.0.1:4173` with SPA fallback to `index.html`. `pnpm preview` is Vite's own preview server.

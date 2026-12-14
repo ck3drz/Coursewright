@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import { AUTH_ERROR_KEY, signInWithGoogle, signOut } from '../lib/auth';
 import { currentRedirectTo } from '../lib/supabase';
 import type { AuthUser } from '../lib/auth';
@@ -25,6 +25,19 @@ export function LoginView({ user, configured }: { user: AuthUser | null; configu
   const [error, setError] = useState<string | null>(takeStoredError);
   const [googleBusy, setGoogleBusy] = useState(false);
   const standalone = detectStandalone();
+  const passwordTab = useRef<HTMLButtonElement>(null);
+  const linkTab = useRef<HTMLButtonElement>(null);
+
+  function switchTab(next: Tab, focus = false) {
+    setTab(next);
+    if (focus) (next === 'password' ? passwordTab : linkTab).current?.focus();
+  }
+
+  function handleTabKey(event: KeyboardEvent<HTMLButtonElement>) {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    switchTab(tab === 'password' ? 'link' : 'password', true);
+  }
 
   async function handleGoogle() {
     setError(null);
@@ -95,8 +108,13 @@ export function LoginView({ user, configured }: { user: AuthUser | null; configu
               <button
                 type="button"
                 role="tab"
+                id="tab-password"
                 aria-selected={tab === 'password'}
-                onClick={() => setTab('password')}
+                aria-controls="panel-password"
+                tabIndex={tab === 'password' ? 0 : -1}
+                ref={passwordTab}
+                onClick={() => switchTab('password')}
+                onKeyDown={handleTabKey}
                 className={
                   tab === 'password'
                     ? 'rounded-lg bg-surface px-3 py-2 font-medium text-ink shadow-sm'
@@ -108,8 +126,13 @@ export function LoginView({ user, configured }: { user: AuthUser | null; configu
               <button
                 type="button"
                 role="tab"
+                id="tab-link"
                 aria-selected={tab === 'link'}
-                onClick={() => setTab('link')}
+                aria-controls="panel-link"
+                tabIndex={tab === 'link' ? 0 : -1}
+                ref={linkTab}
+                onClick={() => switchTab('link')}
+                onKeyDown={handleTabKey}
                 className={
                   tab === 'link'
                     ? 'rounded-lg bg-surface px-3 py-2 font-medium text-ink shadow-sm'
@@ -120,7 +143,12 @@ export function LoginView({ user, configured }: { user: AuthUser | null; configu
               </button>
             </div>
 
-            <div className={tab === 'password' ? '' : 'hidden'}>
+            <div
+              role="tabpanel"
+              id="panel-password"
+              aria-labelledby="tab-password"
+              hidden={tab !== 'password'}
+            >
               {standalone && (
                 <p className="mb-4 rounded-xl border border-accent/30 bg-accent-soft/30 px-3.5 py-2.5 text-xs leading-relaxed text-ink">
                   Вы в установленном приложении: вход по паролю работает здесь же и не требует
@@ -130,7 +158,12 @@ export function LoginView({ user, configured }: { user: AuthUser | null; configu
               <PasswordLoginForm />
             </div>
 
-            <div className={tab === 'link' ? '' : 'hidden'}>
+            <div
+              role="tabpanel"
+              id="panel-link"
+              aria-labelledby="tab-link"
+              hidden={tab !== 'link'}
+            >
               <LinkLoginForm standalone={standalone} />
             </div>
 

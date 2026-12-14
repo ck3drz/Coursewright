@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   describeAuthError,
+  describeLoginLinkError,
   isEmailCodeComplete,
   MIN_PASSWORD_LENGTH,
   normalizeEmailCode,
@@ -63,6 +64,24 @@ describe('describeAuthError', () => {
 
   it('даёт запасной текст для пустого сообщения', () => {
     expect(describeAuthError('   ')).toBe('Не получилось войти. Попробуйте ещё раз.');
+  });
+});
+
+describe('describeLoginLinkError', () => {
+  it('объясняет сгоревшую ссылку через почтовый клиент', () => {
+    expect(describeLoginLinkError('Token has expired or is invalid')).toContain('почтовый клиент');
+    expect(describeLoginLinkError('Email link is invalid or has expired')).toContain(
+      'почтовый клиент',
+    );
+  });
+
+  it('не подменяет ошибку ссылки текстом про код', () => {
+    expect(describeLoginLinkError('Token has expired or is invalid')).not.toContain('Код не подошёл');
+  });
+
+  it('остальные ошибки отдаёт общему переводчику', () => {
+    expect(describeLoginLinkError('TypeError: Failed to fetch')).toContain('Нет связи с Supabase');
+    expect(describeLoginLinkError('code verifier not found')).toContain('Ссылка открыта не там');
   });
 });
 

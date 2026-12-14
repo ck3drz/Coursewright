@@ -23,8 +23,7 @@ export function LinkLoginForm({ standalone }: { standalone: boolean }) {
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function handleSend(event: FormEvent) {
-    event.preventDefault();
+  async function requestLink() {
     setError(null);
     setBusy('send');
     try {
@@ -35,6 +34,11 @@ export function LinkLoginForm({ standalone }: { standalone: boolean }) {
     } finally {
       setBusy(null);
     }
+  }
+
+  async function handleSend(event: FormEvent) {
+    event.preventDefault();
+    await requestLink();
   }
 
   async function handleLink(event: FormEvent) {
@@ -169,8 +173,8 @@ export function LinkLoginForm({ standalone }: { standalone: boolean }) {
             </button>
             <button
               type="button"
-              onClick={(event) => {
-                void handleSend(event);
+              onClick={() => {
+                void requestLink();
               }}
               disabled={busy === 'send'}
               className="text-accent transition hover:underline disabled:cursor-not-allowed disabled:opacity-60"
@@ -210,12 +214,24 @@ export function LinkLoginForm({ standalone }: { standalone: boolean }) {
       )}
 
       {error && (
-        <p
+        <div
           role="alert"
-          className="mt-3 rounded-xl border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-sm text-danger"
+          className="mt-3 rounded-xl border border-danger/40 bg-danger/10 px-3.5 py-2.5"
         >
-          {error}
-        </p>
+          <p className="text-sm leading-relaxed text-danger">{error}</p>
+          {sent && (
+            <button
+              type="button"
+              onClick={() => {
+                void requestLink();
+              }}
+              disabled={busy === 'send'}
+              className="mt-2 text-xs font-medium text-danger underline underline-offset-2 transition hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {busy === 'send' ? 'Отправляем…' : 'Прислать новую ссылку'}
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
