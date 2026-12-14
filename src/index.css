@@ -48,6 +48,12 @@
   --color-accent-soft: #eef4ef;
   --color-danger: #a32d2d;
   --color-on-accent: #ffffff;
+  --color-tint-reading: #f1f6ee;
+  --color-tint-video: #eef4f8;
+  --color-tint-exercise: #fbf6ea;
+  --color-tint-quiz: #f3f0f9;
+  --color-tint-project: #faf1ec;
+  --color-tint-resource: #f2f3f0;
 
   --font-display: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -72,6 +78,12 @@
   --color-accent-soft: #1d2a21;
   --color-danger: #e07a7a;
   --color-on-accent: #111111;
+  --color-tint-reading: #1c2419;
+  --color-tint-video: #18222b;
+  --color-tint-exercise: #2a2315;
+  --color-tint-quiz: #201b2b;
+  --color-tint-project: #2a1d17;
+  --color-tint-resource: #1f2120;
 }
 
 @layer base {

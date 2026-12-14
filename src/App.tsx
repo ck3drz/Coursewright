@@ -340,7 +340,7 @@ export default function App() {
   );
 
   return (
-    <div className={`flex min-h-dvh flex-col ${courseWorkspace ? 'lg:pl-60' : ''}`}>
+    <div className={`flex min-h-dvh flex-col ${courseWorkspace ? 'lg:pl-72' : ''}`}>
       {courseWorkspace ? (
         <>
           <CourseSidebar

@@ -1,7 +1,8 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Course, CourseProgress } from '../types';
 import { isDone, lessonKey, moduleStats } from '../lib/plan';
 import { lessonHref } from '../lib/routes';
+import { TYPE_LABEL, TYPE_TINT } from '../lib/lessonTypes';
 import { Logo } from './Logo';
 import { BookIcon, CheckIcon, CodeIcon, PlusIcon, SparkIcon } from './Icons';
 
@@ -30,7 +31,7 @@ function CourseOutline({
   }, [currentModule, currentLesson]);
 
   return (
-    <nav aria-label="Оглавление курса" className="mt-6">
+    <nav aria-label="Оглавление курса" className="mt-3">
       <ol className="space-y-5">
         {course.modules.map((module, moduleIndex) => {
           const stats = moduleStats(course, moduleIndex, progress);
@@ -58,12 +59,9 @@ function CourseOutline({
                         href={lessonHref(course.id, moduleIndex, lessonIndex)}
                         aria-current={active ? 'step' : undefined}
                         className={[
-                          'flex min-h-9 items-center gap-2.5 rounded-lg px-2 py-1.5 text-[13px] leading-snug transition-colors',
-                          active
-                            ? 'bg-accent-soft font-medium text-accent'
-                            : done
-                              ? 'text-muted hover:bg-paper hover:text-ink'
-                              : 'text-ink hover:bg-paper',
+                          'flex min-h-10 items-center gap-2.5 rounded-lg px-2 py-1.5 text-[13px] leading-snug transition-shadow',
+                          TYPE_TINT[lesson.type],
+                          active ? 'font-medium text-ink ring-1 ring-accent' : done ? 'text-muted hover:ring-1 hover:ring-line' : 'text-ink hover:ring-1 hover:ring-line',
                         ].join(' ')}
                       >
                         <span
@@ -74,7 +72,12 @@ function CourseOutline({
                         >
                           {done && <CheckIcon className="h-2.5 w-2.5" />}
                         </span>
-                        <span className="min-w-0 flex-1">{lesson.title}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block">{lesson.title}</span>
+                          <span className="block text-[11px] text-subtle">
+                            {TYPE_LABEL[lesson.type]} · {lesson.estimated_minutes} мин
+                          </span>
+                        </span>
                         <span className="sr-only">{done ? 'выполнено' : 'не выполнено'}</span>
                       </a>
                     </li>
@@ -117,8 +120,9 @@ function SideLink({
 }
 
 export function CourseSidebar({ courseTitle, course, progress, current }: CourseSidebarProps) {
+  const [outlineOpen, setOutlineOpen] = useState(true);
   return (
-    <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col overflow-y-auto border-r border-line bg-paper/95 px-5 py-6 lg:flex">
+    <aside className="fixed inset-y-0 left-0 z-40 hidden w-72 flex-col overflow-y-auto border-r border-line bg-paper/95 px-5 py-6 lg:flex">
       <a href="#/" className="flex items-center gap-3" aria-label="Coursewright — на главную">
         <Logo className="h-8 w-8" />
         <span className="font-display text-[1.2rem] leading-none tracking-tight text-ink">
@@ -144,7 +148,22 @@ export function CourseSidebar({ courseTitle, course, progress, current }: Course
         <p className="mt-2 line-clamp-4 font-display text-[1.05rem] leading-snug text-ink">
           {courseTitle}
         </p>
-        {course && <CourseOutline course={course} progress={progress} current={current} />}
+        {course && (
+          <div className="mt-6">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] text-muted">Оглавление</span>
+              <button
+                type="button"
+                onClick={() => setOutlineOpen((open) => !open)}
+                aria-expanded={outlineOpen}
+                className="rounded-md px-2 py-1 text-xs text-muted transition-colors hover:bg-paper hover:text-ink"
+              >
+                {outlineOpen ? 'Скрыть' : 'Показать'}
+              </button>
+            </div>
+            {outlineOpen && <CourseOutline course={course} progress={progress} current={current} />}
+          </div>
+        )}
       </div>
 
       <div className="mt-auto space-y-2 pt-8">
