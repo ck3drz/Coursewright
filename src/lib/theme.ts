@@ -31,6 +31,16 @@ export function resolveTheme(stored: ThemeName | null, prefersDark: boolean): Th
   return stored ?? (prefersDark ? 'dark' : 'light');
 }
 
+const THEME_COLORS: Record<ThemeName, string> = {
+  light: '#fafaf8',
+  dark: '#111111',
+};
+
 export function applyTheme(theme: ThemeName): void {
+  if (typeof document === 'undefined') return;
   document.documentElement.dataset.theme = theme;
+  // Статус-бар установленного приложения должен совпадать с фоном темы.
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute('content', THEME_COLORS[theme]);
 }

@@ -3,7 +3,9 @@ import type { AuthUser } from '../lib/auth';
 import { signOut } from '../lib/auth';
 import { AuthSetupCard } from '../components/AuthSetupCard';
 import { ArrowLeftIcon, ArrowRightIcon } from '../components/Icons';
+import { InstallCard } from '../components/InstallCard';
 import type { CloudSyncStatus } from '../lib/useCloudSync';
+import type { PwaState } from '../lib/usePwaUpdate';
 
 export function AccountView({
   user,
@@ -12,6 +14,7 @@ export function AccountView({
   syncError,
   lastSyncedAt,
   onSync,
+  pwa,
 }: {
   user: AuthUser | null;
   configured: boolean;
@@ -19,6 +22,7 @@ export function AccountView({
   syncError: string | null;
   lastSyncedAt: number | null;
   onSync: () => void;
+  pwa: PwaState;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -145,6 +149,10 @@ export function AccountView({
           </p>
         </div>
       )}
+
+      <div className="mt-5">
+        <InstallCard pwa={pwa} />
+      </div>
     </div>
   );
 }

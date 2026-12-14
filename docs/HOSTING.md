@@ -10,7 +10,7 @@ pnpm test
 pnpm build
 ```
 
-После сборки в `dist/` лежат `index.html`, хэшированные файлы в `assets/`, `favicon.svg`, `robots.txt`, `schema/` и файлы заголовков. Каталог `dist/` в git не хранится.
+После сборки в `dist/` лежат `index.html`, хэшированные файлы в `assets/`, `favicon.svg`, `robots.txt`, `schema/`, PWA-файлы (`manifest.webmanifest`, `sw.js`, `pwa-*.png`, `apple-touch-icon-180x180.png`) и файлы заголовков. Каталог `dist/` в git не хранится.
 
 В проекте уже настроено:
 
@@ -86,7 +86,7 @@ curl -I https://ваш-домен.netlify.app/
 
 Сайт откроется по адресу `https://<user>.github.io/Coursewright/`. Благодаря `base: './'` подпапка работает без правок. Пользовательские домены настраиваются там же, в **Settings → Pages → Custom domain**.
 
-Ограничения GitHub Pages: он не позволяет задавать HTTP-заголовки, поэтому `Referrer-Policy`, HSTS, `X-Frame-Options` и `frame-ancestors` там не работают, а `public/_headers` просто лежит рядом с сайтом. Взамен при сборке в `dist/index.html` добавляется meta CSP (`vite.config.ts`), и она действует на Pages. Кэширование тоже недоступно: `/assets/*` живут с кэшем GitHub (~10 минут) вместо года. Если нужны полноценные заголовки, поставьте перед сайтом Cloudflare или используйте Netlify/Vercel/Cloudflare Pages.
+Ограничения GitHub Pages: он не позволяет задавать HTTP-заголовки, поэтому `Referrer-Policy`, HSTS, `X-Frame-Options` и `frame-ancestors` там не работают, а `public/_headers` просто лежит рядом с сайтом. Взамен при сборке в `dist/index.html` добавляется meta CSP (`vite.config.ts`), и она действует на Pages. Кэширование тоже недоступно: `/assets/*` живут с кэшем GitHub (~10 минут) вместо года; `sw.js` кэшируется примерно на 10 минут, поэтому новая версия PWA появляется с задержкой. Если нужны полноценные заголовки, поставьте перед сайтом Cloudflare или используйте Netlify/Vercel/Cloudflare Pages.
 
 ## Свой сервер или nginx
 
@@ -101,6 +101,17 @@ server {
 
   location /assets/ {
     add_header Cache-Control "public, max-age=31536000, immutable";
+    try_files $uri =404;
+  }
+
+  location = /sw.js {
+    add_header Cache-Control "no-cache";
+    try_files $uri =404;
+  }
+
+  location = /manifest.webmanifest {
+    types { application/manifest+json webmanifest; }
+    add_header Cache-Control "no-cache";
     try_files $uri =404;
   }
 
@@ -169,6 +180,7 @@ server {
 ```text
 default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self';
 style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self';
+worker-src 'self'; manifest-src 'self';
 connect-src 'self' https://openrouter.ai https://*.supabase.co;
 form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
 ```
@@ -178,6 +190,7 @@ form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
 Что учесть:
 
 - `connect-src https://openrouter.ai` нужен для AI-режима, `https://*.supabase.co` — для входа и синхронизации. Если добавляете новый API, допишите его домен во все три источника и прогоните `pnpm build && pnpm check:hosting`;
+- `worker-src 'self'` и `manifest-src 'self'` обязательны для service worker и манифеста; без них установка PWA не работает. `check:hosting` проверяет обе директивы;
 - meta CSP добавляется только в сборку: в исходном `index.html` её быть не должно, иначе Vite dev заблокирует инлайновый preamble Fast Refresh. Это тоже проверяет `check:hosting`;
 - `img-src 'self' data:` намеренно не разрешает внешние картинки из Markdown. Это защищает от трекинга; при необходимости ослабьте политику осознанно;
 - `style-src 'unsafe-inline'` нужен из-за inline-стилей прогресс-баров;
@@ -188,7 +201,19 @@ form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
 
 - `/assets/*` — хэшированные файлы, кэш на год с `immutable`;
 - `/` и `/index.html` — `no-cache`, чтобы после деплоя пользователь получил новую версию;
+- `/sw.js` и `/manifest.webmanifest` — `no-cache`, иначе обновления PWA залипают в кэше браузера; для манифеста ещё и `Content-Type: application/manifest+json`;
 - `/schema/*` — час, схема меняется редко.
+
+## Установка и офлайн (PWA)
+
+Сборка кладёт в `dist` манифест, service worker и иконки. `sw.js` кэширует только оболочку — HTML, JS, CSS, шрифты и иконки; запросы к Supabase и OpenRouter не кэшируются, иначе персональные данные и ключ оказались бы в общем кэше.
+
+- Установка: в Chrome и Edge — иконка в адресной строке или `#/account` → «Приложение» → «Установить приложение»; на Android — меню браузера → «Установить приложение»; на iPhone и iPad — Safari → «Поделиться» → «На экран „Домой“».
+- После установки приложение открывается в отдельном окне без адресной строки. В `#/account` видно, что приложение установлено, и есть статус сети.
+- Офлайн: оболочка, курсы, уроки, прогресс, заметки и тесты работают без сети. Вход, синхронизация Supabase, AI-режим и проверка обновлений требуют подключения. Правки, сделанные офлайн, синхронизируются при событии `online`.
+- Обновления: внутри сессии показываются подсказка и карточка с кнопкой «Обновить», после нажатия страница перезагружается. Если приложение закрыть и открыть заново, ожидающая версия применяется автоматически, без баннера. Режим `prompt` не активирует новый service worker посреди работы, поэтому старые чанки не пропадают.
+- В `pnpm dev` service worker отключён — офлайн проверяйте на production-сборке: `pnpm build && pnpm serve`. `scripts/serve.mjs` отдаёт `.webmanifest` с правильным MIME-типом и не кэширует `sw.js`.
+- Для nginx добавьте `Cache-Control: no-cache` для `/sw.js` и `/manifest.webmanifest`, иначе обновления будут залипать. В `public/_headers` и `vercel.json` эти правила уже есть, `pnpm check:hosting` их проверяет.
 
 ## Чек-лист после деплоя
 
@@ -199,6 +224,9 @@ form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
 - заметка и прогресс сохраняются после перезагрузки;
 - в AI-режиме открываются настройки, а запрос уходит только после нажатия кнопки;
 - если подключён Supabase: `#/account` открывается, письмо со ссылкой приходит, после перехода по ссылке в шапке появляется «Аккаунт»;
+- приложение устанавливается на десктоп и Android, на iOS показывается инструкция «Поделиться → На экран „Домой“»;
+- после установки холодный запуск глубокой ссылки работает без сети, правка сохраняется, а после возврата сети уходит в облако;
+- после деплоя появляется подсказка обновления, а после закрытия и повторного открытия версия применяется сама;
 - в консоли браузера нет ошибок CSP;
 - `robots.txt` отдаётся, HTTPS включён;
 - заголовки видны в `curl -I` (кроме GitHub Pages).
