@@ -64,8 +64,8 @@ export function LoginView({ user, configured }: { user: AuthUser | null; configu
 
       <h1 className="mt-4 font-display text-4xl tracking-tight sm:text-5xl">Вход</h1>
       <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">
-        Аккаунт нужен, чтобы однажды открыть свои курсы на другом устройстве. Пока вход работает
-        отдельно от данных: библиотека остаётся в браузере.
+        Аккаунт синхронизирует курсы, прогресс, заметки и расписание между устройствами. Без входа
+        библиотека по-прежнему хранится только в этом браузере.
       </p>
 
       <div className="mt-8 grid items-start gap-6 lg:grid-cols-[1fr_0.9fr]">
@@ -76,7 +76,8 @@ export function LoginView({ user, configured }: { user: AuthUser | null; configu
             <p className="text-[10px] text-accent">Вы вошли</p>
             <h2 className="mt-1 break-all font-display text-xl">{user.email || user.id}</h2>
             <p className="mt-2 text-sm leading-relaxed text-muted">
-              Сессия сохранена в этом браузере. Управление аккаунтом — на отдельной странице.
+              Курсы синхронизируются с этим аккаунтом. Состояние синхронизации и конфликты можно
+              посмотреть на странице аккаунта.
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
               <a
@@ -171,7 +172,7 @@ export function LoginView({ user, configured }: { user: AuthUser | null; configu
             <ul className="mt-3 space-y-2 text-xs leading-relaxed text-muted">
               <li>Вход по ссылке из письма или через Google.</li>
               <li>Сессия хранится в браузере и переживает перезагрузку.</li>
-              <li>Синхронизация курсов и прогресса — следующий этап.</li>
+              <li>Курсы, прогресс, заметки и расписание синхронизируются через Supabase.</li>
               <li>Без аккаунта всё работает локально, как раньше.</li>
             </ul>
           </section>
@@ -179,8 +180,8 @@ export function LoginView({ user, configured }: { user: AuthUser | null; configu
           <section className="rounded-xl border border-line bg-surface p-5">
             <h2 className="font-display text-lg">Приватность</h2>
             <p className="mt-2 text-xs leading-relaxed text-muted">
-              На этом этапе в Supabase уходят только почта и служебные данные сессии. Заметки,
-              прогресс и ключ OpenRouter остаются в браузере.
+              Данные аккаунта хранятся в Supabase и защищены RLS. Гостевая библиотека остаётся на
+              устройстве; ключ OpenRouter не синхронизируется.
             </p>
           </section>
         </aside>
