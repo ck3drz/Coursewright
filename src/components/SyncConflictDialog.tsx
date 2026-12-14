@@ -136,13 +136,14 @@ export function SyncConflictDialog({
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-xs text-accent">Синхронизация приостановлена</p>
+            <p className="text-xs text-accent">Правки с двух сторон</p>
             <h2 id="sync-conflict-title" className="mt-1 font-display text-2xl tracking-tight">
-              Выберите версии данных
+              Выберите версии спорных записей
             </h2>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
-              На этом устройстве и в облаке есть разные изменения. Для каждого пункта выберите
-              нужную версию; до этого данные не будут перезаписаны.
+              Остальные данные уже синхронизированы. Ниже — записи, которые изменили и на этом
+              устройстве, и в облаке. По умолчанию выбрана локальная версия; ничего не потеряется,
+              пока вы не примените выбор.
             </p>
           </div>
           <button
@@ -150,7 +151,7 @@ export function SyncConflictDialog({
             onClick={onDismiss}
             className="rounded-lg border border-line px-3 py-2 text-xs text-muted transition hover:text-ink"
           >
-            Отложить
+            Оставить локальные
           </button>
         </div>
 

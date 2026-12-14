@@ -165,6 +165,7 @@ function mergeValue<T>(
   remote: T | null,
   resolutions: ConflictResolutions,
   conflicts: SyncConflict[],
+  defaultSide: 'local' | 'remote',
 ): T | null {
   if (equal(local, remote)) return local;
   if (equal(local, base)) return remote;
@@ -191,7 +192,7 @@ function mergeValue<T>(
     local,
     remote,
   });
-  return local;
+  return defaultSide === 'remote' ? remote : local;
 }
 
 function mergeProgress(
@@ -201,15 +202,16 @@ function mergeProgress(
   remote: ProgressEntry | null,
   resolutions: ConflictResolutions,
   conflicts: SyncConflict[],
+  defaultSide: 'local' | 'remote',
 ): ProgressEntry {
   const b = base ?? { done: false, doneAt: null, note: null, quiz: null };
   const l = local ?? { done: false, doneAt: null, note: null, quiz: null };
   const r = remote ?? { done: false, doneAt: null, note: null, quiz: null };
 
-  const done = mergeValue(entity, 'done', b.done, l.done, r.done, resolutions, conflicts);
-  const doneAt = mergeTimestamp(entity, b.doneAt, l.doneAt, r.doneAt, resolutions, conflicts);
-  const note = mergeValue(entity, 'note', b.note, l.note, r.note, resolutions, conflicts);
-  const quiz = mergeQuiz(entity, b.quiz, l.quiz, r.quiz, resolutions, conflicts);
+  const done = mergeValue(entity, 'done', b.done, l.done, r.done, resolutions, conflicts, defaultSide);
+  const doneAt = mergeTimestamp(entity, b.doneAt, l.doneAt, r.doneAt, resolutions, conflicts, defaultSide);
+  const note = mergeValue(entity, 'note', b.note, l.note, r.note, resolutions, conflicts, defaultSide);
+  const quiz = mergeQuiz(entity, b.quiz, l.quiz, r.quiz, resolutions, conflicts, defaultSide);
 
   return {
     done: done ?? false,
@@ -226,12 +228,13 @@ function mergeTimestamp(
   remote: number | null,
   resolutions: ConflictResolutions,
   conflicts: SyncConflict[],
+  defaultSide: 'local' | 'remote',
 ): number | null {
   if (equal(local, remote)) return local;
   if (equal(local, base)) return remote;
   if (equal(remote, base)) return local;
   if (local !== null && remote !== null) return Math.max(local, remote);
-  return mergeValue(entity, 'doneAt', base, local, remote, resolutions, conflicts);
+  return mergeValue(entity, 'doneAt', base, local, remote, resolutions, conflicts, defaultSide);
 }
 
 function mergeQuiz(
@@ -241,12 +244,13 @@ function mergeQuiz(
   remote: QuizResult | null,
   resolutions: ConflictResolutions,
   conflicts: SyncConflict[],
+  defaultSide: 'local' | 'remote',
 ): QuizResult | null {
   if (equal(local, remote)) return local;
   if (equal(local, base)) return remote;
   if (equal(remote, base)) return local;
   if (!local || !remote) {
-    return mergeValue(entity, 'quiz', base, local, remote, resolutions, conflicts);
+    return mergeValue(entity, 'quiz', base, local, remote, resolutions, conflicts, defaultSide);
   }
 
   const baseAttempts = base?.attempts ?? 0;
@@ -258,6 +262,7 @@ function mergeQuiz(
     remote.lastScore,
     resolutions,
     conflicts,
+    defaultSide,
   );
   return {
     bestScore: Math.max(local.bestScore, remote.bestScore),
@@ -278,6 +283,7 @@ function mergeCourseNote(
   remote: CourseNoteEntry | null,
   resolutions: ConflictResolutions,
   conflicts: SyncConflict[],
+  defaultSide: 'local' | 'remote',
 ): CourseNoteEntry {
   const note = mergeValue(
     entity,
@@ -287,6 +293,7 @@ function mergeCourseNote(
     remote?.note ?? null,
     resolutions,
     conflicts,
+    defaultSide,
   );
 
   const baseBlocks = new Map((base?.blocks ?? []).map((block) => [block.id, block]));
@@ -304,6 +311,7 @@ function mergeCourseNote(
       remoteBlocks.get(id) ?? null,
       resolutions,
       conflicts,
+      defaultSide,
     );
     if (block) blocks.push(block);
   }
@@ -345,6 +353,7 @@ export function reconcileAppState(
   localState: AppState,
   remoteState: AppState,
   resolutions: ConflictResolutions = {},
+  defaultSide: 'local' | 'remote' = 'local',
 ): ReconciliationResult {
   const base = toEntities(baseState);
   const local = toEntities(localState);
@@ -395,13 +404,13 @@ export function reconcileAppState(
           localGuard: courseBundleSnapshot(local, entity.courseId),
           remoteGuard: courseBundleSnapshot(remote, entity.courseId),
         });
-        courseDecisions.set(entity.courseId, 'local');
-        value = l;
+        courseDecisions.set(entity.courseId, defaultSide);
+        value = defaultSide === 'remote' ? r : l;
       }
     } else if (l && r && sameCourseContent(l, r)) {
       value = l;
     } else {
-      value = mergeValue(entity, undefined, b, l, r, resolutions, conflicts);
+      value = mergeValue(entity, undefined, b, l, r, resolutions, conflicts, defaultSide);
     }
     if (value) merged.set(key, { ...entity, value });
   }
@@ -428,6 +437,7 @@ export function reconcileAppState(
         remoteEntity?.kind === 'progress' ? remoteEntity.value : null,
         resolutions,
         conflicts,
+        defaultSide,
       );
       if (value.done || value.doneAt !== null || value.note !== null || value.quiz !== null) {
         merged.set(key, { ...entity, value });
@@ -443,6 +453,7 @@ export function reconcileAppState(
         remoteEntity?.kind === 'courseNote' ? remoteEntity.value : null,
         resolutions,
         conflicts,
+        defaultSide,
       );
       if (value.note !== null || value.blocks.length > 0) {
         merged.set(key, { ...entity, value });
@@ -458,6 +469,7 @@ export function reconcileAppState(
       remoteEntity?.kind === 'schedule' ? remoteEntity.value : null,
       resolutions,
       conflicts,
+      defaultSide,
     );
     if (value !== null) merged.set(key, { ...entity, value });
   }

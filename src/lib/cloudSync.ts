@@ -501,12 +501,17 @@ export async function syncAccountState(
       fetchCloudRows(client, userId),
     ]);
     const remoteState = cloudRowsToState(remoteRows);
-    const result = reconcileAppState(baseState ?? { courses: [], progress: {}, schedule: {} }, localState, remoteState, resolutions);
+    const base = baseState ?? { courses: [], progress: {}, schedule: {} };
+    const result = reconcileAppState(base, localState, remoteState, resolutions);
+    saveState(result.state, undefined, accountStateKey(userId));
     if (result.conflicts.length > 0) {
-      return { state: localState, conflicts: result.conflicts, syncedAt: null };
+      // Спорные записи оставляем в облаке как есть, а всё остальное отправляем.
+      // Для конфликтных полей берём облачную сторону, чтобы чужие правки не потерялись.
+      const cloudSafe = reconcileAppState(base, localState, remoteState, resolutions, 'remote');
+      await writeCloudState(client, userId, remoteRows, cloudSafe.state);
+      return { state: result.state, conflicts: result.conflicts, syncedAt: null };
     }
 
-    saveState(result.state, undefined, accountStateKey(userId));
     await writeCloudState(client, userId, remoteRows, result.state);
     saveSyncBase(userId, result.state);
     return { state: result.state, conflicts: [], syncedAt: Date.now() };
