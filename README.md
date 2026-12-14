@@ -227,7 +227,7 @@ cp .env.example .env.local   # Windows: Copy-Item .env.example .env.local
 
 1. Примените [supabase/schema.sql](supabase/schema.sql) в SQL Editor: таблицы `courses`, `lesson_progress`, `course_notes`, `schedule`, мягкие удаления, включённый RLS и политики `user_id = auth.uid()`. Скрипт идемпотентен и добавляет необходимые столбцы в уже созданные таблицы.
 2. В **Authentication → URL Configuration** добавьте `http://localhost:5173/` и адрес сайта со слэшем на конце.
-3. Шаблоны писем менять не обязательно: приложение принимает и ссылку из письма, вставленную вручную. Если хотите добавить код, настройте свой SMTP в **Authentication → Emails → SMTP Settings**, затем добавьте `{{ .Token }}` в шаблоны **Magic Link** и **Confirm signup** — без своего SMTP поля шаблонов в hosted-Supabase недоступны.
+3. Шаблоны писем менять не обязательно: приложение принимает и ссылку из письма, вставленную вручную. Если правка шаблонов доступна, добавьте `{{ .Token }}` в **Magic Link** и **Confirm signup** — тогда в письме появится ещё и код.
 4. Включите провайдера Email и, при желании, Google (`redirect URI` — `https://<project>.supabase.co/auth/v1/callback`).
 
 Что важно:
