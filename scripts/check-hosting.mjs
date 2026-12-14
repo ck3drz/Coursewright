@@ -55,6 +55,34 @@ if (!csp.includes("img-src 'self' data:")) {
 if (!/connect-src[^;]*https:\/\/\*\.supabase\.co/.test(csp)) {
   fail('CSP не разрешает connect-src https://*.supabase.co — вход и синхронизация сломаются.');
 }
+if (parseCsp(csp).get('worker-src') !== "'self'") {
+  fail("CSP должен содержать worker-src 'self' — иначе service worker не зарегистрируется.");
+}
+if (parseCsp(csp).get('manifest-src') !== "'self'") {
+  fail("CSP должен содержать manifest-src 'self' — иначе браузер не загрузит манифест.");
+}
+
+if (!/^\/sw\.js\s*\n\s+Cache-Control:\s*no-cache/m.test(headersFile)) {
+  fail('В public/_headers нет no-cache для /sw.js: обновления service worker залипнут.');
+}
+if (!/^\/manifest\.webmanifest\s*\n\s+Cache-Control:\s*no-cache/m.test(headersFile)) {
+  fail('В public/_headers нет no-cache для /manifest.webmanifest.');
+}
+
+const swRule = vercel.headers?.find((rule) => rule.source === '/sw.js');
+const swCache = swRule?.headers?.find((header) => header.key === 'Cache-Control')?.value;
+if (swCache !== 'no-cache') fail('В vercel.json нет no-cache для /sw.js.');
+
+const manifestRule = vercel.headers?.find((rule) => rule.source === '/manifest.webmanifest');
+const manifestHeaders = new Map(
+  (manifestRule?.headers ?? []).map((header) => [header.key, header.value]),
+);
+if (manifestHeaders.get('Cache-Control') !== 'no-cache') {
+  fail('В vercel.json нет no-cache для /manifest.webmanifest.');
+}
+if (manifestHeaders.get('Content-Type') !== 'application/manifest+json') {
+  fail('В vercel.json неверный Content-Type для /manifest.webmanifest.');
+}
 
 const sourceHtml = read('index.html');
 if (sourceHtml.includes('Content-Security-Policy')) {
@@ -120,4 +148,81 @@ for (const name of metaDirectives.keys()) {
   }
 }
 
-console.log('[hosting] CSP согласован: заголовки, meta, OpenRouter и Supabase на месте.');
+const swPath = resolve(root, 'dist/sw.js');
+const manifestPath = resolve(root, 'dist/manifest.webmanifest');
+if (!existsSync(swPath)) {
+  fail('В dist нет sw.js — service worker не собрался. Проверьте настройку vite-plugin-pwa.');
+}
+if (!existsSync(manifestPath)) {
+  fail('В dist нет manifest.webmanifest — PWA-манифест не собрался.');
+}
+if (!/rel="manifest"/.test(builtHtml)) {
+  fail('В dist/index.html нет ссылки на манифест — установка приложения не предложится.');
+}
+
+let manifest;
+try {
+  manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+} catch {
+  fail('dist/manifest.webmanifest не разбирается как JSON.');
+}
+
+for (const field of ['start_url', 'scope']) {
+  if (typeof manifest[field] !== 'string' || !manifest[field].startsWith('.')) {
+    fail(`В манифесте ${field} должен быть относительным (./): при base "./" иначе ломается GitHub Pages.`);
+  }
+}
+if (manifest.display !== 'standalone') {
+  fail("В манифесте display должен быть 'standalone'.");
+}
+
+function pngSize(file) {
+  const buffer = readFileSync(file);
+  if (buffer.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') return null;
+  return { width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) };
+}
+
+const icons = Array.isArray(manifest.icons) ? manifest.icons : [];
+if (!icons.length) fail('В манифесте нет иконок.');
+for (const icon of icons) {
+  if (typeof icon.src !== 'string' || typeof icon.sizes !== 'string') {
+    fail('В манифесте у иконки нет src или sizes.');
+  }
+  const iconPath = resolve(root, 'dist', icon.src);
+  if (!existsSync(iconPath)) {
+    fail(`Иконка ${icon.src} из манифеста не попала в dist.`);
+  }
+  const size = pngSize(iconPath);
+  const [width, height] = icon.sizes.split('x').map(Number);
+  if (!size || size.width !== width || size.height !== height) {
+    fail(`Размер ${icon.src} не совпадает с заявленным ${icon.sizes}.`);
+  }
+}
+
+const hasIcon = (size) => icons.some((icon) => icon.sizes === size);
+if (!hasIcon('192x192') || !hasIcon('512x512')) {
+  fail('В манифесте нужны иконки 192x192 и 512x512.');
+}
+if (!icons.some((icon) => icon.sizes === '512x512' && String(icon.purpose).includes('maskable'))) {
+  fail('В манифесте нет maskable-иконки 512x512.');
+}
+
+const ogImage = builtHtml.match(/<meta[^>]+property="og:image"[^>]+content="([^"]+)"/);
+if (!ogImage) {
+  fail('В dist/index.html нет og:image — ссылки в соцсетях останутся без картинки.');
+}
+const ogUrl = ogImage[1];
+if (ogUrl.includes('__SITE_URL__')) {
+  fail('В dist/index.html остался плейсхолдер __SITE_URL__ — не сработал siteUrlPlugin.');
+}
+if (!/^https?:\/\//.test(ogUrl)) {
+  fail('og:image должен быть абсолютным адресом: относительные пути соцсети не разрешают.');
+}
+const ogFile = resolve(root, 'dist', ogUrl.slice(ogUrl.lastIndexOf('/') + 1));
+if (!existsSync(ogFile)) fail(`og:image указывает на ${ogUrl}, но этого файла нет в dist.`);
+const ogSize = pngSize(ogFile);
+if (!ogSize || ogSize.width !== 1200 || ogSize.height !== 630) {
+  fail('og-image.png должен быть 1200x630 — иначе соцсети обрежут карточку.');
+}
+
+console.log('[hosting] CSP согласован, service worker, манифест и карточка для соцсетей на месте.');

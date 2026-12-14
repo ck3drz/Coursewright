@@ -1,16 +1,14 @@
-import { useState, type FormEvent } from 'react';
-import {
-  AUTH_ERROR_KEY,
-  sendMagicLink,
-  signInWithGoogle,
-  signOut,
-} from '../lib/auth';
+import { useRef, useState, type KeyboardEvent } from 'react';
+import { AUTH_ERROR_KEY, signInWithGoogle, signOut } from '../lib/auth';
 import { currentRedirectTo } from '../lib/supabase';
 import type { AuthUser } from '../lib/auth';
+import { detectStandalone } from '../lib/pwa';
 import { AuthSetupCard } from '../components/AuthSetupCard';
+import { LinkLoginForm } from '../components/LinkLoginForm';
+import { PasswordLoginForm } from '../components/PasswordLoginForm';
 import { ArrowLeftIcon, ArrowRightIcon } from '../components/Icons';
 
-type Status = 'idle' | 'sending' | 'sent';
+type Tab = 'password' | 'link';
 
 function takeStoredError(): string | null {
   try {
@@ -23,22 +21,22 @@ function takeStoredError(): string | null {
 }
 
 export function LoginView({ user, configured }: { user: AuthUser | null; configured: boolean }) {
-  const [email, setEmail] = useState('');
-  const [status, setStatus] = useState<Status>('idle');
+  const [tab, setTab] = useState<Tab>('password');
   const [error, setError] = useState<string | null>(takeStoredError);
   const [googleBusy, setGoogleBusy] = useState(false);
+  const standalone = detectStandalone();
+  const passwordTab = useRef<HTMLButtonElement>(null);
+  const linkTab = useRef<HTMLButtonElement>(null);
 
-  async function handleSubmit(event: FormEvent) {
+  function switchTab(next: Tab, focus = false) {
+    setTab(next);
+    if (focus) (next === 'password' ? passwordTab : linkTab).current?.focus();
+  }
+
+  function handleTabKey(event: KeyboardEvent<HTMLButtonElement>) {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
-    setError(null);
-    setStatus('sending');
-    try {
-      await sendMagicLink(email, currentRedirectTo());
-      setStatus('sent');
-    } catch (cause) {
-      setStatus('idle');
-      setError(cause instanceof Error ? cause.message : String(cause));
-    }
+    switchTab(tab === 'password' ? 'link' : 'password', true);
   }
 
   async function handleGoogle() {
@@ -102,38 +100,72 @@ export function LoginView({ user, configured }: { user: AuthUser | null; configu
           </section>
         ) : (
           <section className="rounded-xl border border-line bg-surface p-5 sm:p-6">
-            <form onSubmit={handleSubmit} className="space-y-3">
-              <label className="block text-sm">
-                <span className="text-xs text-muted">Почта</span>
-                <input
-                  type="email"
-                  required
-                  autoComplete="email"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  placeholder="you@example.com"
-                  className="mt-1 w-full rounded-xl border border-line bg-paper px-3.5 py-2.5 text-sm outline-none transition focus:border-accent"
-                />
-              </label>
-
+            <div
+              role="tablist"
+              aria-label="Способ входа"
+              className="mb-4 grid grid-cols-2 gap-1 rounded-xl border border-line bg-paper p-1 text-xs"
+            >
               <button
-                type="submit"
-                disabled={status === 'sending'}
-                className="w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-on-accent transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-60"
+                type="button"
+                role="tab"
+                id="tab-password"
+                aria-selected={tab === 'password'}
+                aria-controls="panel-password"
+                tabIndex={tab === 'password' ? 0 : -1}
+                ref={passwordTab}
+                onClick={() => switchTab('password')}
+                onKeyDown={handleTabKey}
+                className={
+                  tab === 'password'
+                    ? 'rounded-lg bg-surface px-3 py-2 font-medium text-ink shadow-sm'
+                    : 'rounded-lg px-3 py-2 text-muted transition hover:text-ink'
+                }
               >
-                {status === 'sending' ? 'Отправляем…' : 'Прислать ссылку для входа'}
+                Пароль
               </button>
-            </form>
-
-            {status === 'sent' && (
-              <p
-                role="status"
-                className="mt-3 rounded-xl border border-accent/30 bg-accent-soft/40 px-3.5 py-2.5 text-sm text-ink"
+              <button
+                type="button"
+                role="tab"
+                id="tab-link"
+                aria-selected={tab === 'link'}
+                aria-controls="panel-link"
+                tabIndex={tab === 'link' ? 0 : -1}
+                ref={linkTab}
+                onClick={() => switchTab('link')}
+                onKeyDown={handleTabKey}
+                className={
+                  tab === 'link'
+                    ? 'rounded-lg bg-surface px-3 py-2 font-medium text-ink shadow-sm'
+                    : 'rounded-lg px-3 py-2 text-muted transition hover:text-ink'
+                }
               >
-                Ссылка отправлена на {email}. Откройте письмо на этом устройстве. Если его нет —
-                проверьте «Спам» и попробуйте ещё раз.
-              </p>
-            )}
+                Ссылка из письма
+              </button>
+            </div>
+
+            <div
+              role="tabpanel"
+              id="panel-password"
+              aria-labelledby="tab-password"
+              hidden={tab !== 'password'}
+            >
+              {standalone && (
+                <p className="mb-4 rounded-xl border border-accent/30 bg-accent-soft/30 px-3.5 py-2.5 text-xs leading-relaxed text-ink">
+                  Вы в установленном приложении: вход по паролю работает здесь же и не требует
+                  писем.
+                </p>
+              )}
+              <PasswordLoginForm />
+            </div>
+
+            <div
+              role="tabpanel"
+              id="panel-link"
+              aria-labelledby="tab-link"
+              hidden={tab !== 'link'}
+            >
+              <LinkLoginForm standalone={standalone} />
+            </div>
 
             {error && (
               <p
@@ -159,9 +191,15 @@ export function LoginView({ user, configured }: { user: AuthUser | null; configu
               {googleBusy ? 'Открываем Google…' : 'Войти через Google'}
             </button>
 
+            {standalone && (
+              <p className="mt-2 text-[11px] leading-relaxed text-muted">
+                Google откроется в браузере: сессия появится в Safari, а не в приложении. Для
+                установленного приложения используйте пароль.
+              </p>
+            )}
+
             <p className="mt-4 text-xs leading-relaxed text-muted">
-              Пароля нет: мы присылаем одноразовую ссылку. Ключ OpenRouter остаётся отдельно и
-              в аккаунт не попадает.
+              Ключ OpenRouter остаётся отдельно и в аккаунт не попадает.
             </p>
           </section>
         )}
@@ -170,7 +208,7 @@ export function LoginView({ user, configured }: { user: AuthUser | null; configu
           <section className="rounded-xl border border-line bg-surface p-5">
             <h2 className="font-display text-lg">Что будет дальше</h2>
             <ul className="mt-3 space-y-2 text-xs leading-relaxed text-muted">
-              <li>Вход по ссылке из письма или через Google.</li>
+              <li>Вход по паролю, по ссылке из письма или через Google.</li>
               <li>Сессия хранится в браузере и переживает перезагрузку.</li>
               <li>Курсы, прогресс, заметки и расписание синхронизируются через Supabase.</li>
               <li>Без аккаунта всё работает локально, как раньше.</li>

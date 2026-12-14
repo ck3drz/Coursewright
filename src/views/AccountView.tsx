@@ -3,7 +3,11 @@ import type { AuthUser } from '../lib/auth';
 import { signOut } from '../lib/auth';
 import { AuthSetupCard } from '../components/AuthSetupCard';
 import { ArrowLeftIcon, ArrowRightIcon } from '../components/Icons';
+import { InstallCard } from '../components/InstallCard';
+import { PasswordCard } from '../components/PasswordCard';
 import type { CloudSyncStatus } from '../lib/useCloudSync';
+import type { PwaState } from '../lib/usePwaUpdate';
+import { detectStandalone } from '../lib/pwa';
 
 export function AccountView({
   user,
@@ -12,6 +16,7 @@ export function AccountView({
   syncError,
   lastSyncedAt,
   onSync,
+  pwa,
 }: {
   user: AuthUser | null;
   configured: boolean;
@@ -19,6 +24,7 @@ export function AccountView({
   syncError: string | null;
   lastSyncedAt: number | null;
   onSync: () => void;
+  pwa: PwaState;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -65,6 +71,12 @@ export function AccountView({
             Войти
             <ArrowRightIcon className="h-3.5 w-3.5" />
           </a>
+          {detectStandalone() && (
+            <p className="mt-3 text-xs leading-relaxed text-muted">
+              Вы в установленном приложении: входите по паролю — он работает здесь же и не требует
+              писем.
+            </p>
+          )}
         </section>
       ) : (
         <div className="mt-8 space-y-5">
@@ -78,6 +90,8 @@ export function AccountView({
               </div>
             </dl>
           </section>
+
+          <PasswordCard />
 
           <section className="rounded-xl border border-line bg-surface p-5 sm:p-6">
             <h2 className="font-display text-lg">Синхронизация</h2>
@@ -145,6 +159,10 @@ export function AccountView({
           </p>
         </div>
       )}
+
+      <div className="mt-5">
+        <InstallCard pwa={pwa} />
+      </div>
     </div>
   );
 }

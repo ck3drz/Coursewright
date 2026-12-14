@@ -10,7 +10,7 @@ pnpm test
 pnpm build
 ```
 
-После сборки в `dist/` лежат `index.html`, хэшированные файлы в `assets/`, `favicon.svg`, `robots.txt`, `schema/` и файлы заголовков. Каталог `dist/` в git не хранится.
+После сборки в `dist/` лежат `index.html`, хэшированные файлы в `assets/`, `favicon.svg`, `robots.txt`, `schema/`, PWA-файлы (`manifest.webmanifest`, `sw.js`, `pwa-*.png`, `apple-touch-icon-180x180.png`) и файлы заголовков. Каталог `dist/` в git не хранится.
 
 В проекте уже настроено:
 
@@ -86,7 +86,7 @@ curl -I https://ваш-домен.netlify.app/
 
 Сайт откроется по адресу `https://<user>.github.io/Coursewright/`. Благодаря `base: './'` подпапка работает без правок. Пользовательские домены настраиваются там же, в **Settings → Pages → Custom domain**.
 
-Ограничения GitHub Pages: он не позволяет задавать HTTP-заголовки, поэтому `Referrer-Policy`, HSTS, `X-Frame-Options` и `frame-ancestors` там не работают, а `public/_headers` просто лежит рядом с сайтом. Взамен при сборке в `dist/index.html` добавляется meta CSP (`vite.config.ts`), и она действует на Pages. Кэширование тоже недоступно: `/assets/*` живут с кэшем GitHub (~10 минут) вместо года. Если нужны полноценные заголовки, поставьте перед сайтом Cloudflare или используйте Netlify/Vercel/Cloudflare Pages.
+Ограничения GitHub Pages: он не позволяет задавать HTTP-заголовки, поэтому `Referrer-Policy`, HSTS, `X-Frame-Options` и `frame-ancestors` там не работают, а `public/_headers` просто лежит рядом с сайтом. Взамен при сборке в `dist/index.html` добавляется meta CSP (`vite.config.ts`), и она действует на Pages. Кэширование тоже недоступно: `/assets/*` живут с кэшем GitHub (~10 минут) вместо года; `sw.js` кэшируется примерно на 10 минут, поэтому новая версия PWA появляется с задержкой. Если нужны полноценные заголовки, поставьте перед сайтом Cloudflare или используйте Netlify/Vercel/Cloudflare Pages.
 
 ## Свой сервер или nginx
 
@@ -101,6 +101,17 @@ server {
 
   location /assets/ {
     add_header Cache-Control "public, max-age=31536000, immutable";
+    try_files $uri =404;
+  }
+
+  location = /sw.js {
+    add_header Cache-Control "no-cache";
+    try_files $uri =404;
+  }
+
+  location = /manifest.webmanifest {
+    types { application/manifest+json webmanifest; }
+    add_header Cache-Control "no-cache";
     try_files $uri =404;
   }
 
@@ -122,20 +133,29 @@ server {
 3. **Project Settings → API**: скопируйте Project URL и `anon public` ключ.
 4. Локально: скопируйте `.env.example` в `.env.local` и заполните обе переменные. `.env.local` в `.gitignore`.
 5. **Authentication → URL Configuration**: в `Redirect URLs` добавьте адреса возврата — `http://localhost:5173/` и `https://<user>.github.io/Coursewright/` (со слэшем на конце, без `#`). В `Site URL` укажите основной адрес.
-6. **Authentication → Providers**: включите Email (magic link). Для Google: создайте OAuth-клиент в Google Cloud, redirect URI `https://<project>.supabase.co/auth/v1/callback`, затем включите провайдер в Supabase и вставьте Client ID/Secret.
+6. **Authentication → Providers → Email**: включите Email и выключите **Confirm email**. Тогда `signUp` сразу выдаёт сессию, письмо не отправляется, и вход по паролю работает без SMTP. Для Google: создайте OAuth-клиент в Google Cloud, redirect URI `https://<project>.supabase.co/auth/v1/callback`, затем включите провайдер в Supabase и вставьте Client ID/Secret.
+   - **Пароль — основной способ входа**, особенно в установленной PWA: он не зависит от почты, а ссылка на iOS открывается в Safari. Если **Confirm email** оставить включённым, регистрация снова потребует письма, и без своего SMTP пройдут только адреса участников организации.
    - **Почта по умолчанию не для продакшена.** Встроенный SMTP Supabase отправляет письма только на адреса участников организации и не больше 2 писем в час. Для реальных пользователей настройте свой SMTP (Resend, Brevo, Postmark, SES) в **Authentication → Emails → SMTP Settings**; после этого лимит станет 30 писем в час (и его можно поднять).
    - **Ссылку из письма открывайте в том же браузере**, где запрашивали вход: PKCE-проверка хранится в `localStorage`, в другом браузере вернётся ошибка обмена кода. Сама ссылка одноразовая и живёт час.
+   - **Шаблоны писем менять не обязательно.** Приложение принимает не только адрес возврата с `?code=`, но и саму ссылку Supabase (`/auth/v1/verify?token=...&type=magiclink`): её можно скопировать из письма и вставить на экране входа. Тогда `verifyOtp` проверяет токен прямо в приложении и PKCE-проверка из `localStorage` не нужна — это и есть вход в установленную PWA. Правка шаблона нужна только для того, чтобы в письме появился код.
+   - Если поля шаблонов в вашем проекте недоступны без своего SMTP, сценарий со вставкой ссылки работает и без них: он рассчитан на стандартное письмо Supabase.
    - В Google Cloud в режиме **Testing** войти могут только добавленные test users; чтобы пустить всех, опубликуйте приложение (для scopes `openid`, `email`, `profile` проверка не требуется).
 7. Для GitHub Pages добавьте `VITE_SUPABASE_URL` и `VITE_SUPABASE_ANON_KEY` в **Settings → Secrets and variables → Actions → New repository secret**: `deploy-pages.yml` передаёт их в сборку. На Netlify, Vercel и Cloudflare Pages те же две переменные задаются в настройках проекта (это переменные сборки, а не секреты сервера).
    - Нужны именно **repository secrets**: job `build` не использует environment `github-pages`, поэтому environment-секреты до сборки не дойдут и сайт соберётся без аккаунтов. Альтернатива — **Variables** (`vars.*`), но тогда в workflow надо заменить `secrets` на `vars`.
    - Добавление секрета само по себе не пересобирает сайт: нужен новый push в `master` или **Re-run all jobs** у «Deploy to GitHub Pages».
    - Проверка: `#/login` показывает форму, а не карточку «Аккаунты выключены». Ключ всё равно попадёт в JS-бандл — это нормально, строки защищает RLS.
 
-Проверка: `pnpm dev`, открыть `#/account` → «Войти» → ввести почту → перейти по ссылке из письма. Адрес вернётся на `http://localhost:5173/` с `?code=...`, SDK обменяет его на сессию и очистит query.
+Проверка: `pnpm dev`, открыть `#/account` → «Войти» → на вкладке «Пароль» зарегистрироваться и войти. Если вместо сессии пришло сообщение про подтверждение почты, значит **Confirm email** ещё включён. Второй путь — вкладка «Ссылка из письма»: перейти по ссылке в том же браузере или вставить её в поле вручную.
 
 Что важно знать:
 
 - `flowType: 'pkce'` обязателен: при hash-роутинге токены в `#` конфликтуют с маршрутизатором, а PKCE возвращает код в query;
+- вход по паролю идёт через `signInWithPassword` и не трогает почту: `#/login` вызывает `signUp`/`signInWithPassword`, `#/account` — `updateUser({ password })`. Пользователи, пришедшие по ссылке, задают пароль там же;
+- с выключенным **Confirm email** адрес не подтверждается: опечатка в нём означает, что в аккаунт нельзя будет войти, а сброс пароля тоже идёт письмом. Приложение предупреждает об этом при регистрации и советует менеджер паролей;
+- вход в установленной PWA по ссылке технически возможен: приложение разбирает `token_hash` и вызывает `verifyOtp`, либо обменивает `?code=` через `exchangeCodeForSession`. Но на iOS предпросмотр ссылки в Mail загружает страницу и сжигает токен, поэтому для PWA основной путь — пароль;
+- на iOS ссылка из письма всегда открывается в Safari, а домашние веб-приложения не перехватывают `https`-ссылки; хранилище Safari и установленной PWA тоже раздельное, поэтому вход по ссылке в браузере не появится в приложении;
+- если в **Authentication → Email Templates** добавлен `{{ .Token }}`, в письме появляется 6-значный код, и его можно вводить через `verifyOtp` вместо ссылки;
+- Google OAuth в установленном приложении тоже может уйти в браузер; в standalone-режиме интерфейс предупреждает об этом;
 - адрес возврата не содержит hash, поэтому после входа пользователь попадает на главную, а не на `#/account`;
 - RLS — единственная граница доступа: `anon`-ключ публичен, роль `anon` не имеет прав на таблицы, а каждая строка закрыта политикой `user_id = auth.uid()`;
 - первая синхронизация копирует текущую локальную библиотеку в раздел первого аккаунта, не удаляя гостевую копию; локальные состояния разных аккаунтов разделены;
@@ -169,6 +189,7 @@ server {
 ```text
 default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self';
 style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self';
+worker-src 'self'; manifest-src 'self';
 connect-src 'self' https://openrouter.ai https://*.supabase.co;
 form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
 ```
@@ -178,6 +199,7 @@ form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
 Что учесть:
 
 - `connect-src https://openrouter.ai` нужен для AI-режима, `https://*.supabase.co` — для входа и синхронизации. Если добавляете новый API, допишите его домен во все три источника и прогоните `pnpm build && pnpm check:hosting`;
+- `worker-src 'self'` и `manifest-src 'self'` обязательны для service worker и манифеста; без них установка PWA не работает. `check:hosting` проверяет обе директивы;
 - meta CSP добавляется только в сборку: в исходном `index.html` её быть не должно, иначе Vite dev заблокирует инлайновый preamble Fast Refresh. Это тоже проверяет `check:hosting`;
 - `img-src 'self' data:` намеренно не разрешает внешние картинки из Markdown. Это защищает от трекинга; при необходимости ослабьте политику осознанно;
 - `style-src 'unsafe-inline'` нужен из-за inline-стилей прогресс-баров;
@@ -188,7 +210,27 @@ form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
 
 - `/assets/*` — хэшированные файлы, кэш на год с `immutable`;
 - `/` и `/index.html` — `no-cache`, чтобы после деплоя пользователь получил новую версию;
+- `/sw.js` и `/manifest.webmanifest` — `no-cache`, иначе обновления PWA залипают в кэше браузера; для манифеста ещё и `Content-Type: application/manifest+json`;
 - `/schema/*` — час, схема меняется редко.
+
+## Установка и офлайн (PWA)
+
+Сборка кладёт в `dist` манифест, service worker и иконки. `sw.js` кэширует только оболочку — HTML, JS, CSS, шрифты и иконки; запросы к Supabase и OpenRouter не кэшируются, иначе персональные данные и ключ оказались бы в общем кэше.
+
+- Установка: в Chrome и Edge — иконка в адресной строке или `#/account` → «Приложение» → «Установить приложение»; на Android — меню браузера → «Установить приложение»; на iPhone и iPad — Safari → «Поделиться» → «На экран „Домой“».
+- После установки приложение открывается в отдельном окне без адресной строки. В `#/account` видно, что приложение установлено, и есть статус сети.
+- Офлайн: оболочка, курсы, уроки, прогресс, заметки и тесты работают без сети. Вход, синхронизация Supabase, AI-режим и проверка обновлений требуют подключения. Правки, сделанные офлайн, синхронизируются при событии `online`.
+- Обновления: внутри сессии показываются подсказка и карточка с кнопкой «Обновить», после нажатия страница перезагружается. Если приложение закрыть и открыть заново, ожидающая версия применяется автоматически, без баннера. Режим `prompt` не активирует новый service worker посреди работы, поэтому старые чанки не пропадают.
+- В `pnpm dev` service worker отключён — офлайн проверяйте на production-сборке: `pnpm build && pnpm serve`. `scripts/serve.mjs` отдаёт `.webmanifest` с правильным MIME-типом и не кэширует `sw.js`.
+- Для nginx добавьте `Cache-Control: no-cache` для `/sw.js` и `/manifest.webmanifest`, иначе обновления будут залипать. В `public/_headers` и `vercel.json` эти правила уже есть, `pnpm check:hosting` их проверяет.
+
+## Иконки и карточка для соцсетей
+
+Иконки лежат в `public/` и повторяют знак из `src/components/Logo.tsx`: `favicon.svg` — ступени на зелёном скруглённом квадрате, `favicon.ico` — те же кадры 16/32/48, `pwa-64x64`, `pwa-192x192`, `pwa-512x512` — иконки установки, `maskable-icon-512x512` — фон без скруглений с запасом под маску Android, `apple-touch-icon-180x180` — квадрат без прозрачности, потому что iOS скругляет сам. Размеры сверяет `pnpm check:hosting`, поэтому иконки меняются вместе с манифестом в `vite.config.ts`.
+
+`og-image.png` — карточка 1200×630 для Telegram, VK и Slack. Соцсети не принимают относительные адреса, поэтому `og:url` и `og:image` подставляются из `VITE_SITE_URL`, а без переменной — из `https://ck3drz.github.io/Coursewright/`. На своём домене задайте `VITE_SITE_URL=https://example.com/` в `.env.local` или в переменных сборки хостинга, иначе карточка будет вести на GitHub Pages.
+
+Логотип меняется в трёх местах сразу: знак в `src/components/Logo.tsx`, `public/favicon.svg` и PNG-иконки — они рисуются по тем же координатам, что и `favicon.svg`.
 
 ## Чек-лист после деплоя
 
@@ -199,7 +241,12 @@ form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
 - заметка и прогресс сохраняются после перезагрузки;
 - в AI-режиме открываются настройки, а запрос уходит только после нажатия кнопки;
 - если подключён Supabase: `#/account` открывается, письмо со ссылкой приходит, после перехода по ссылке в шапке появляется «Аккаунт»;
+- приложение устанавливается на десктоп и Android, на iOS показывается инструкция «Поделиться → На экран „Домой“»;
+- после установки холодный запуск глубокой ссылки работает без сети, правка сохраняется, а после возврата сети уходит в облако;
+- после деплоя появляется подсказка обновления, а после закрытия и повторного открытия версия применяется сама;
 - в консоли браузера нет ошибок CSP;
+- ссылка на сайт в мессенджере разворачивается с картинкой 1200×630;
+- иконка установленного приложения совпадает со знаком в шапке;
 - `robots.txt` отдаётся, HTTPS включён;
 - заголовки видны в `curl -I` (кроме GitHub Pages).
 

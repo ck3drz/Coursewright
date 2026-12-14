@@ -149,3 +149,29 @@ export function continueTarget(
   }
   return null;
 }
+
+export function dailyActivity(
+  courses: Course[],
+  progress: Record<string, CourseProgress>,
+  weeks: number,
+  now: Date = new Date(),
+): DayActivity[] {
+  const today = startOfLocalDay(now);
+  const start = addDays(mondayOf(today), -(weeks - 1) * 7);
+  const events = completionEvents(courses, progress);
+  const byDay = new Map<string, { minutes: number; lessons: number }>();
+  for (const event of events) {
+    const key = dateKey(new Date(event.at));
+    const entry = byDay.get(key) ?? { minutes: 0, lessons: 0 };
+    entry.minutes += event.lesson.estimated_minutes;
+    entry.lessons += 1;
+    byDay.set(key, entry);
+  }
+  const days = Math.round((today.getTime() - start.getTime()) / 86_400_000) + 1;
+  return Array.from({ length: days }, (_, index) => {
+    const date = addDays(start, index);
+    const iso = dateKey(date);
+    const entry = byDay.get(iso) ?? { minutes: 0, lessons: 0 };
+    return { date, iso, minutes: entry.minutes, lessons: entry.lessons };
+  });
+}

@@ -1,6 +1,7 @@
 import type { Course, CourseProgress } from '../types';
 import { CourseCard } from '../components/CourseCard';
-import { ProgressBar, ProgressRing } from '../components/Progress';
+import { ProgressRing } from '../components/Progress';
+import { ActivityHeatmap } from '../components/ActivityHeatmap';
 import { TYPE_LABEL } from '../lib/lessonTypes';
 import { courseStats, formatMinutes } from '../lib/plan';
 import { continueTarget, overviewStats } from '../lib/progressStats';
@@ -93,33 +94,9 @@ export function DashboardView({ courses, progress, onDelete }: DashboardViewProp
         </div>
       )}
 
-      <section className="mt-6 rounded-xl border border-line bg-surface p-5">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-5">
-            <ProgressRing percent={overview.percent} size={80} stroke={6} />
-            <div>
-              <p className="text-2xl font-medium tabular-nums">
-                {overview.done}
-                <span className="text-muted"> / {overview.lessons}</span>
-              </p>
-              <p className="mt-1 text-sm text-muted">уроков пройдено</p>
-            </div>
-          </div>
-          <dl className="grid grid-cols-2 gap-x-8 gap-y-2 text-sm sm:text-right">
-            <div>
-              <dt className="text-[13px] text-subtle">Курсы</dt>
-              <dd className="font-medium tabular-nums">{overview.courses}</dd>
-            </div>
-            <div>
-              <dt className="text-[13px] text-subtle">Осталось</dt>
-              <dd className="font-medium tabular-nums">
-                {formatMinutes(overview.minutesTotal - overview.minutesDone)}
-              </dd>
-            </div>
-          </dl>
-        </div>
-        <ProgressBar percent={overview.percent} className="mt-5" />
-      </section>
+      <div className="mt-6">
+        <ActivityHeatmap courses={courses} progress={progress} />
+      </div>
 
       <section className="mt-10">
         <div className="flex flex-wrap items-end justify-between gap-3">
