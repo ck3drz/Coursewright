@@ -23,6 +23,8 @@ import { FormatView } from './views/FormatView';
 import { LoginView } from './views/LoginView';
 import { AccountView } from './views/AccountView';
 import { SyncConflictDialog } from './components/SyncConflictDialog';
+import { PwaUpdateToast } from './components/PwaUpdateToast';
+import { usePwaUpdate } from './lib/usePwaUpdate';
 
 function parseHash(hash: string): Route {
   const path = hash.replace(/^#/, '') || '/';
@@ -101,6 +103,7 @@ export default function App() {
     setState,
     accountReady && localStorageError === null,
   );
+  const pwa = usePwaUpdate();
 
   useEffect(() => {
     if (auth.loading || activeUserId === currentUserId) return;
@@ -487,6 +490,7 @@ export default function App() {
             syncError={sync.error}
             lastSyncedAt={sync.lastSyncedAt}
             onSync={sync.retry}
+            pwa={pwa}
           />
         )}
 
@@ -533,6 +537,16 @@ export default function App() {
         )}
       </main>
 
+      <PwaUpdateToast
+        visible={
+          pwa.needRefresh &&
+          !pwa.updateDismissed &&
+          route.name !== 'account' &&
+          (!accountReady || sync.conflicts.length === 0)
+        }
+        onUpdate={pwa.applyUpdate}
+        onDismiss={pwa.dismissUpdate}
+      />
       <SyncConflictDialog
         conflicts={accountReady ? sync.conflicts : []}
         choices={sync.choices}
