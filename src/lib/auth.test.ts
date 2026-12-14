@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { describeAuthError, readAuthCode, readAuthError } from './auth';
+import {
+  describeAuthError,
+  isEmailCodeComplete,
+  normalizeEmailCode,
+  readAuthCode,
+  readAuthError,
+} from './auth';
 import { authRedirectTo } from './supabase';
 
 describe('describeAuthError', () => {
@@ -13,6 +19,15 @@ describe('describeAuthError', () => {
 
   it('распознаёт лимит отправки писем', () => {
     expect(describeAuthError('email rate limit exceeded')).toContain('Слишком много попыток');
+  });
+
+  it('объясняет просроченный или неверный код', () => {
+    expect(describeAuthError('Token has expired or is invalid')).toContain('Код не подошёл');
+    expect(describeAuthError('Invalid OTP')).toContain('Код не подошёл');
+  });
+
+  it('объясняет использованную ссылку', () => {
+    expect(describeAuthError('Email link is invalid or has expired')).toContain('Ссылка устарела');
   });
 
   it('подсказывает про выключенный провайдер', () => {
@@ -66,5 +81,27 @@ describe('authRedirectTo', () => {
 
   it('дописывает слэш, если его нет', () => {
     expect(authRedirectTo('http://localhost:5173', '')).toBe('http://localhost:5173/');
+  });
+});
+
+describe('normalizeEmailCode', () => {
+  it('убирает пробелы и дефисы из вставленного кода', () => {
+    expect(normalizeEmailCode(' 123 456 ')).toBe('123456');
+    expect(normalizeEmailCode('123-456')).toBe('123456');
+  });
+});
+
+describe('isEmailCodeComplete', () => {
+  it('принимает 6–10 цифр', () => {
+    expect(isEmailCodeComplete('123456')).toBe(true);
+    expect(isEmailCodeComplete('123 456')).toBe(true);
+    expect(isEmailCodeComplete('1234567890')).toBe(true);
+  });
+
+  it('отклоняет короткий, длинный и нецифровой код', () => {
+    expect(isEmailCodeComplete('12345')).toBe(false);
+    expect(isEmailCodeComplete('12345678901')).toBe(false);
+    expect(isEmailCodeComplete('12a456')).toBe(false);
+    expect(isEmailCodeComplete('')).toBe(false);
   });
 });

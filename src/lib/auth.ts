@@ -22,6 +22,12 @@ export function describeAuthError(message?: string | null): string {
   const has = (...needles: string[]) => needles.some((needle) => lower.includes(needle));
 
   if (has('invalid login credentials')) return 'Неверная почта или пароль.';
+  if (has('token has expired or is invalid', 'invalid otp', 'otp expired', 'invalid token')) {
+    return 'Код не подошёл или уже истёк. Запросите новый.';
+  }
+  if (has('email link is invalid or has expired', 'link has expired')) {
+    return 'Ссылка устарела или уже использована. Запросите новую.';
+  }
   if (has('email not confirmed')) return 'Почта ещё не подтверждена — откройте письмо со ссылкой.';
   if (has('user already registered')) return 'Аккаунт с этой почтой уже есть — войдите в него.';
   if (has('signups not allowed', 'signup is disabled')) return 'Регистрация выключена в настройках проекта Supabase.';
@@ -69,6 +75,34 @@ export async function sendMagicLink(email: string, redirectTo: string): Promise<
   const { error } = await client.auth.signInWithOtp({
     email: email.trim(),
     options: { emailRedirectTo: redirectTo },
+  });
+  if (error) throw new Error(describeAuthError(error.message));
+}
+
+/** Убирает пробелы и дефисы, чтобы код можно было вставить из письма как есть. */
+export function normalizeEmailCode(value: string): string {
+  return value.replace(/[\s-]/g, '');
+}
+
+/** Supabase присылает 6 цифр по умолчанию; длину можно поднять до 10. */
+export function isEmailCodeComplete(value: string): boolean {
+  return /^\d{6,10}$/.test(normalizeEmailCode(value));
+}
+
+/**
+ * Вход по коду из письма. В отличие от ссылки, код вводят прямо в приложении,
+ * поэтому он работает в установленной PWA, где ссылка открывается в браузере.
+ */
+export async function verifyEmailCode(email: string, code: string): Promise<void> {
+  const token = normalizeEmailCode(code);
+  if (!isEmailCodeComplete(token)) {
+    throw new Error('Введите код из письма: это 6 цифр.');
+  }
+  const client = await requireClient();
+  const { error } = await client.auth.verifyOtp({
+    email: email.trim(),
+    token,
+    type: 'email',
   });
   if (error) throw new Error(describeAuthError(error.message));
 }

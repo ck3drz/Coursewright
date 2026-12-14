@@ -1,16 +1,19 @@
 import { useState, type FormEvent } from 'react';
 import {
   AUTH_ERROR_KEY,
+  isEmailCodeComplete,
   sendMagicLink,
   signInWithGoogle,
   signOut,
+  verifyEmailCode,
 } from '../lib/auth';
 import { currentRedirectTo } from '../lib/supabase';
 import type { AuthUser } from '../lib/auth';
+import { detectStandalone } from '../lib/pwa';
 import { AuthSetupCard } from '../components/AuthSetupCard';
 import { ArrowLeftIcon, ArrowRightIcon } from '../components/Icons';
 
-type Status = 'idle' | 'sending' | 'sent';
+type Busy = null | 'send' | 'verify';
 
 function takeStoredError(): string | null {
   try {
@@ -24,20 +27,37 @@ function takeStoredError(): string | null {
 
 export function LoginView({ user, configured }: { user: AuthUser | null; configured: boolean }) {
   const [email, setEmail] = useState('');
-  const [status, setStatus] = useState<Status>('idle');
+  const [code, setCode] = useState('');
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(takeStoredError);
   const [googleBusy, setGoogleBusy] = useState(false);
+  const standalone = detectStandalone();
 
-  async function handleSubmit(event: FormEvent) {
+  async function handleSend(event: FormEvent) {
     event.preventDefault();
     setError(null);
-    setStatus('sending');
+    setBusy('send');
     try {
       await sendMagicLink(email, currentRedirectTo());
-      setStatus('sent');
+      setSent(true);
     } catch (cause) {
-      setStatus('idle');
       setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handleVerify(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+    setBusy('verify');
+    try {
+      await verifyEmailCode(email, code);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setBusy(null);
     }
   }
 
@@ -102,37 +122,107 @@ export function LoginView({ user, configured }: { user: AuthUser | null; configu
           </section>
         ) : (
           <section className="rounded-xl border border-line bg-surface p-5 sm:p-6">
-            <form onSubmit={handleSubmit} className="space-y-3">
-              <label className="block text-sm">
-                <span className="text-xs text-muted">Почта</span>
-                <input
-                  type="email"
-                  required
-                  autoComplete="email"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  placeholder="you@example.com"
-                  className="mt-1 w-full rounded-xl border border-line bg-paper px-3.5 py-2.5 text-sm outline-none transition focus:border-accent"
-                />
-              </label>
-
-              <button
-                type="submit"
-                disabled={status === 'sending'}
-                className="w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-on-accent transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {status === 'sending' ? 'Отправляем…' : 'Прислать ссылку для входа'}
-              </button>
-            </form>
-
-            {status === 'sent' && (
-              <p
-                role="status"
-                className="mt-3 rounded-xl border border-accent/30 bg-accent-soft/40 px-3.5 py-2.5 text-sm text-ink"
-              >
-                Ссылка отправлена на {email}. Откройте письмо на этом устройстве. Если его нет —
-                проверьте «Спам» и попробуйте ещё раз.
+            {standalone && (
+              <p className="mb-4 rounded-xl border border-accent/30 bg-accent-soft/30 px-3.5 py-2.5 text-xs leading-relaxed text-ink">
+                Вы в установленном приложении. Ссылка из письма откроет Coursewright в браузере, а
+                не здесь, поэтому входите по коду из того же письма.
               </p>
+            )}
+
+            {sent ? (
+              <form onSubmit={handleVerify} className="space-y-3">
+                <p
+                  role="status"
+                  className="rounded-xl border border-accent/30 bg-accent-soft/40 px-3.5 py-2.5 text-sm leading-relaxed text-ink"
+                >
+                  Письмо отправлено на <span className="font-medium break-all">{email}</span>.
+                  Введите код из письма — он работает и в приложении.
+                </p>
+
+                <label className="block text-sm">
+                  <span className="text-xs text-muted">Код из письма</span>
+                  <input
+                    type="text"
+                    required
+                    autoFocus
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    pattern="[0-9]{6,10}"
+                    maxLength={10}
+                    value={code}
+                    onChange={(event) =>
+                      setCode(event.target.value.replace(/\D/g, '').slice(0, 10))
+                    }
+                    placeholder="123456"
+                    className="mt-1 w-full rounded-xl border border-line bg-paper px-3.5 py-2.5 font-mono text-lg tracking-[0.3em] outline-none transition focus:border-accent"
+                  />
+                </label>
+
+                <button
+                  type="submit"
+                  disabled={busy === 'verify' || !isEmailCodeComplete(code)}
+                  className="w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-on-accent transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {busy === 'verify' ? 'Проверяем код…' : 'Войти по коду'}
+                </button>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSent(false);
+                      setCode('');
+                      setError(null);
+                    }}
+                    className="text-muted transition hover:text-ink"
+                  >
+                    Изменить почту
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      void handleSend(event);
+                    }}
+                    disabled={busy === 'send'}
+                    className="text-accent transition hover:underline disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {busy === 'send' ? 'Отправляем…' : 'Отправить письмо ещё раз'}
+                  </button>
+                </div>
+
+                <p className="text-[11px] leading-relaxed text-muted">
+                  Ссылка из письма тоже работает, но откроет сайт в браузере. В установленном
+                  приложении используйте код.
+                </p>
+              </form>
+            ) : (
+              <form onSubmit={handleSend} className="space-y-3">
+                <label className="block text-sm">
+                  <span className="text-xs text-muted">Почта</span>
+                  <input
+                    type="email"
+                    required
+                    autoComplete="email"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    placeholder="you@example.com"
+                    className="mt-1 w-full rounded-xl border border-line bg-paper px-3.5 py-2.5 text-sm outline-none transition focus:border-accent"
+                  />
+                </label>
+
+                <button
+                  type="submit"
+                  disabled={busy === 'send'}
+                  className="w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-on-accent transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {busy === 'send' ? 'Отправляем…' : 'Прислать код и ссылку'}
+                </button>
+
+                <p className="text-[11px] leading-relaxed text-muted">
+                  В письме будет одноразовый код и ссылка. Код вводят прямо здесь, поэтому он
+                  подходит и для установленного приложения.
+                </p>
+              </form>
             )}
 
             {error && (
@@ -160,8 +250,8 @@ export function LoginView({ user, configured }: { user: AuthUser | null; configu
             </button>
 
             <p className="mt-4 text-xs leading-relaxed text-muted">
-              Пароля нет: мы присылаем одноразовую ссылку. Ключ OpenRouter остаётся отдельно и
-              в аккаунт не попадает.
+              Пароля нет: присылаем одноразовый код и ссылку. Ключ OpenRouter остаётся отдельно и в
+              аккаунт не попадает.
             </p>
           </section>
         )}
@@ -170,7 +260,7 @@ export function LoginView({ user, configured }: { user: AuthUser | null; configu
           <section className="rounded-xl border border-line bg-surface p-5">
             <h2 className="font-display text-lg">Что будет дальше</h2>
             <ul className="mt-3 space-y-2 text-xs leading-relaxed text-muted">
-              <li>Вход по ссылке из письма или через Google.</li>
+              <li>Вход по коду из письма, по ссылке или через Google.</li>
               <li>Сессия хранится в браузере и переживает перезагрузку.</li>
               <li>Курсы, прогресс, заметки и расписание синхронизируются через Supabase.</li>
               <li>Без аккаунта всё работает локально, как раньше.</li>
