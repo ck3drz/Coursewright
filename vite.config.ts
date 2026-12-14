@@ -2,6 +2,7 @@ import { defineConfig } from 'vitest/config';
 import type { Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { VitePWA } from 'vite-plugin-pwa';
 
 // GitHub Pages не отдаёт HTTP-заголовки, поэтому для статики политика
 // дублируется meta-тегом. Отличия от public/_headers:
@@ -15,6 +16,8 @@ const BUILD_CSP = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
   "font-src 'self'",
+  "worker-src 'self'",
+  "manifest-src 'self'",
   "connect-src 'self' https://openrouter.ai https://*.supabase.co",
   "form-action 'self'",
 ].join('; ');
@@ -41,7 +44,47 @@ function cspMetaPlugin(): Plugin {
 
 export default defineConfig({
   base: './',
-  plugins: [react(), tailwindcss(), cspMetaPlugin()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    cspMetaPlugin(),
+    VitePWA({
+      // Регистрация только вручную: инлайновый скрипт запрещён CSP.
+      injectRegister: null,
+      registerType: 'prompt',
+      devOptions: { enabled: false },
+      includeAssets: ['apple-touch-icon-180x180.png'],
+      manifest: {
+        id: './',
+        name: 'Coursewright — трекер курсов',
+        short_name: 'Coursewright',
+        description:
+          'Личный трекер курсов: план, уроки, прогресс и заметки по формату Course Blueprint.',
+        lang: 'ru',
+        start_url: './',
+        scope: './',
+        display: 'standalone',
+        background_color: '#fafaf8',
+        theme_color: '#2f5b3d',
+        icons: [
+          { src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },
+          { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
+          {
+            src: 'maskable-icon-512x512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
+        ],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,ico,woff2}'],
+        navigateFallback: 'index.html',
+        cleanupOutdatedCaches: true,
+      },
+    }),
+  ],
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
