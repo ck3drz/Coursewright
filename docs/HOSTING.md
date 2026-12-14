@@ -224,6 +224,14 @@ form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
 - В `pnpm dev` service worker отключён — офлайн проверяйте на production-сборке: `pnpm build && pnpm serve`. `scripts/serve.mjs` отдаёт `.webmanifest` с правильным MIME-типом и не кэширует `sw.js`.
 - Для nginx добавьте `Cache-Control: no-cache` для `/sw.js` и `/manifest.webmanifest`, иначе обновления будут залипать. В `public/_headers` и `vercel.json` эти правила уже есть, `pnpm check:hosting` их проверяет.
 
+## Иконки и карточка для соцсетей
+
+Иконки лежат в `public/` и повторяют знак из `src/components/Logo.tsx`: `favicon.svg` — ступени на зелёном скруглённом квадрате, `favicon.ico` — те же кадры 16/32/48, `pwa-64x64`, `pwa-192x192`, `pwa-512x512` — иконки установки, `maskable-icon-512x512` — фон без скруглений с запасом под маску Android, `apple-touch-icon-180x180` — квадрат без прозрачности, потому что iOS скругляет сам. Размеры сверяет `pnpm check:hosting`, поэтому иконки меняются вместе с манифестом в `vite.config.ts`.
+
+`og-image.png` — карточка 1200×630 для Telegram, VK и Slack. Соцсети не принимают относительные адреса, поэтому `og:url` и `og:image` подставляются из `VITE_SITE_URL`, а без переменной — из `https://ck3drz.github.io/Coursewright/`. На своём домене задайте `VITE_SITE_URL=https://example.com/` в `.env.local` или в переменных сборки хостинга, иначе карточка будет вести на GitHub Pages.
+
+Логотип меняется в трёх местах сразу: знак в `src/components/Logo.tsx`, `public/favicon.svg` и PNG-иконки — они рисуются по тем же координатам, что и `favicon.svg`.
+
 ## Чек-лист после деплоя
 
 - `https://<домен>/` открывает кабинет или лендинг;
@@ -237,6 +245,8 @@ form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
 - после установки холодный запуск глубокой ссылки работает без сети, правка сохраняется, а после возврата сети уходит в облако;
 - после деплоя появляется подсказка обновления, а после закрытия и повторного открытия версия применяется сама;
 - в консоли браузера нет ошибок CSP;
+- ссылка на сайт в мессенджере разворачивается с картинкой 1200×630;
+- иконка установленного приложения совпадает со знаком в шапке;
 - `robots.txt` отдаётся, HTTPS включён;
 - заголовки видны в `curl -I` (кроме GitHub Pages).
 
