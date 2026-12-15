@@ -11,6 +11,16 @@ test('лендинг открывается и ведёт в демо-курс',
   await expect(page.getByRole('heading', { name: 'Python за 4 недели' })).toBeVisible();
 });
 
+test('задание срока курса сразу открывает поля дат', async ({ page }) => {
+  await page.goto('/#/demo');
+  await expect(page.getByRole('heading', { name: 'Python за 4 недели' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Задать срок' }).click();
+
+  await expect(page.getByLabel('Начало')).toBeVisible();
+  await expect(page.getByLabel('Срок сдачи')).toBeVisible();
+});
+
 test('отметка урока переживает перезагрузку', async ({ page }) => {
   await page.goto('/#/demo');
   await expect(page.getByRole('heading', { name: 'Python за 4 недели' })).toBeVisible();
