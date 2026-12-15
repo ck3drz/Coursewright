@@ -2,6 +2,7 @@ import type {
   AppState,
   Course,
   CourseProgress,
+  CourseTerm,
   CustomBlock,
   QuizResult,
 } from '../types';
@@ -40,6 +41,7 @@ interface ProgressEntry {
 interface CourseNoteEntry {
   note: string | null;
   blocks: CustomBlock[];
+  term: CourseTerm | null;
 }
 
 export interface SyncConflict {
@@ -123,13 +125,14 @@ function toEntities(state: AppState): Map<string, SyncEntity> {
 
     const note = progress.courseNote?.trim() ? progress.courseNote : null;
     const blocks = progress.blocks ?? [];
-    if (note !== null || blocks.length > 0) {
+    const term = progress.term ?? null;
+    if (note !== null || blocks.length > 0 || term !== null) {
       const key = entityKey('courseNote', courseId);
       entities.set(key, {
         kind: 'courseNote',
         key,
         courseId,
-        value: { note, blocks },
+        value: { note, blocks, term },
       });
     }
   }
@@ -295,6 +298,16 @@ function mergeCourseNote(
     conflicts,
     defaultSide,
   );
+  const term = mergeValue(
+    entity,
+    'term',
+    base?.term ?? null,
+    local?.term ?? null,
+    remote?.term ?? null,
+    resolutions,
+    conflicts,
+    defaultSide,
+  );
 
   const baseBlocks = new Map((base?.blocks ?? []).map((block) => [block.id, block]));
   const localBlocks = new Map((local?.blocks ?? []).map((block) => [block.id, block]));
@@ -316,7 +329,7 @@ function mergeCourseNote(
     if (block) blocks.push(block);
   }
 
-  return { note, blocks };
+  return { note, blocks, term };
 }
 
 function courseBundleChanged(
@@ -455,7 +468,7 @@ export function reconcileAppState(
         conflicts,
         defaultSide,
       );
-      if (value.note !== null || value.blocks.length > 0) {
+      if (value.note !== null || value.blocks.length > 0 || value.term !== null) {
         merged.set(key, { ...entity, value });
       }
       continue;
@@ -516,6 +529,7 @@ function fromEntities(entities: Map<string, SyncEntity>): AppState {
         ...current,
         courseNote: entity.value.note ?? '',
         blocks: entity.value.blocks,
+        ...(entity.value.term ? { term: entity.value.term } : {}),
       };
     } else {
       schedule[`${entity.courseId}::${entity.lessonKey}`] = entity.value;

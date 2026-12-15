@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { AppState, Course, CourseProgress, CourseBlueprint, QuizResult, CustomBlock } from '../types';
+import type { AppState, Course, CourseProgress, CourseBlueprint, CourseTerm, QuizResult, CustomBlock } from '../types';
 import { emptyProgress, saveState } from './store';
 import { accountStateKey, loadSyncBase, saveSyncBase } from './syncStorage';
 import {
@@ -86,6 +86,18 @@ function normalizeBlocks(value: unknown): CustomBlock[] {
   });
 }
 
+function normalizeTerm(value: unknown): CourseTerm | undefined {
+  if (value === null || value === undefined) return undefined;
+  if (!isRecord(value) || typeof value.start !== 'string' || typeof value.deadline !== 'string') {
+    throw new Error('В облаке найден некорректный срок курса. Синхронизация остановлена.');
+  }
+  const iso = /^\d{4}-\d{2}-\d{2}$/;
+  if (!iso.test(value.start) || !iso.test(value.deadline) || value.start > value.deadline) {
+    throw new Error('В облаке найден некорректный срок курса. Синхронизация остановлена.');
+  }
+  return { start: value.start, deadline: value.deadline };
+}
+
 function throwIfError(error: { message?: string; code?: string } | null): void {
   if (!error) return;
   if (
@@ -143,7 +155,7 @@ async function fetchCloudRows(client: SupabaseClient, userId: string): Promise<C
     fetchAllPages(async (from, to) => {
       const { data, error } = await client
         .from('course_notes')
-        .select('user_id,course_id,note,blocks,updated_at,deleted_at')
+        .select('user_id,course_id,note,blocks,term,updated_at,deleted_at')
         .eq('user_id', userId)
         .order('course_id')
         .range(from, to);
@@ -243,10 +255,12 @@ function cloudRowsToState(rows: CloudRows): AppState {
       localCourseIdByCloudId.get(String(row.course_id)) ?? String(row.course_id);
     if (!activeCourseIds.has(courseId) || row.deleted_at !== null) continue;
     const current = progress[courseId] ?? emptyProgress();
+    const term = normalizeTerm(row.term);
     progress[courseId] = {
       ...current,
       courseNote: typeof row.note === 'string' ? row.note : '',
       blocks: normalizeBlocks(row.blocks),
+      ...(term ? { term } : {}),
     };
   }
 
@@ -327,12 +341,14 @@ function stateToRows(state: AppState, userId: string, remoteCourses: RawRow[]): 
     if (!courseIds.has(courseId)) continue;
     const note = value.courseNote?.trim() ? value.courseNote : null;
     const blocks = value.blocks ?? [];
-    if (note === null && blocks.length === 0) continue;
+    const term = value.term ?? null;
+    if (note === null && blocks.length === 0 && term === null) continue;
     notes.push({
       user_id: userId,
       course_id: cloudIdByClientId.get(courseId)!,
       note,
       blocks,
+      term,
       deleted_at: null,
     });
   }

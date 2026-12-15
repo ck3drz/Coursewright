@@ -96,8 +96,8 @@ export function AccountView({
           <section className="rounded-xl border border-line bg-surface p-5 sm:p-6">
             <h2 className="font-display text-lg">Синхронизация</h2>
             <p className="mt-2 text-sm leading-relaxed text-muted">
-              Синхронизируются курсы, отметки и результаты тестов, заметки, собственные блоки и
-              расписание. Изменения отправляются после сохранения и при возвращении в приложение.
+              Синхронизируются курсы, сроки, отметки и результаты тестов, заметки, собственные блоки
+              и расписание. Изменения отправляются после сохранения и при возвращении в приложение.
             </p>
             <p aria-live="polite" className="mt-3 text-xs text-muted">
               {syncStatus === 'syncing' && 'Синхронизируем…'}
