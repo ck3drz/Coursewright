@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Course, CourseProgress } from '../types';
+import type { Course, CourseProgress, CourseTerm } from '../types';
 import {
   courseStats,
   formatMinutes,
@@ -14,6 +14,7 @@ import { lessonHref } from '../lib/routes';
 import { Markdown } from '../components/Markdown';
 import { NotesDrawer } from '../components/NotesDrawer';
 import { ProgressRing } from '../components/Progress';
+import { TermPanel } from '../components/TermPanel';
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -32,6 +33,8 @@ interface CourseViewProps {
   onCourseNoteChange: (note: string) => void;
   onAddBlock: (title: string, content: string) => void;
   onDeleteBlock: (blockId: string) => void;
+  term?: CourseTerm;
+  onTermChange: (term: CourseTerm | null) => void;
 }
 
 export function CourseView({
@@ -40,6 +43,8 @@ export function CourseView({
   onCourseNoteChange,
   onAddBlock,
   onDeleteBlock,
+  term,
+  onTermChange,
 }: CourseViewProps) {
   const stats = courseStats(course, progress);
   const next = nextLesson(course, progress);
@@ -102,6 +107,10 @@ export function CourseView({
           <span>
             {stats.total} {stats.total === 1 ? 'урок' : 'уроков'} · {formatMinutes(stats.minutesTotal)}
           </span>
+        </div>
+
+        <div className="mt-5 max-w-xl">
+          <TermPanel course={course} progress={progress} term={term} onChange={onTermChange} />
         </div>
 
         <div className="mt-5 flex items-center gap-4 rounded-xl border border-line bg-surface p-4 xl:hidden">

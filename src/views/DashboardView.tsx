@@ -2,6 +2,7 @@ import type { Course, CourseProgress } from '../types';
 import { CourseCard } from '../components/CourseCard';
 import { ProgressRing } from '../components/Progress';
 import { ActivityHeatmap } from '../components/ActivityHeatmap';
+import { TermWarnings } from '../components/TermPanel';
 import { TYPE_LABEL } from '../lib/lessonTypes';
 import { courseStats, formatMinutes } from '../lib/plan';
 import { continueTarget, overviewStats } from '../lib/progressStats';
@@ -93,6 +94,8 @@ export function DashboardView({ courses, progress, onDelete }: DashboardViewProp
           </a>
         </div>
       )}
+
+      <TermWarnings courses={courses} progress={progress} />
 
       <div className="mt-6">
         <ActivityHeatmap courses={courses} progress={progress} />
