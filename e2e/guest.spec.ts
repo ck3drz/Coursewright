@@ -16,12 +16,17 @@ test('отметка урока переживает перезагрузку', 
   await expect(page.getByRole('heading', { name: 'Python за 4 недели' })).toBeVisible();
 
   await page.getByRole('link', { name: /Как работает Python/ }).first().click();
-  await page.getByRole('button', { name: 'Отметить выполненным' }).click();
+  const lessonUrl = page.url();
+  await page.getByRole('button', { name: /Готово, дальше/ }).click();
 
-  await expect(page.getByRole('button', { name: 'Выполнено' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Переменные и типы данных' })).toBeVisible();
 
+  await page.goto(lessonUrl);
+  await expect(page.getByRole('button', { name: /Дальше/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Вернуть в работу' })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Выполнено' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Дальше/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Вернуть в работу' })).toBeVisible();
 });
 
 test('глубокая ссылка на урок открывается напрямую', async ({ page }) => {
