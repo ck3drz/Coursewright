@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CourseBlueprint } from '../types';
+import { analyzeCourse } from '../lib/courseQuality';
 import { parseBlueprintText, type ParseResult } from '../lib/validate';
 import { formatMinutes } from '../lib/plan';
 import { plural } from '../lib/text';
@@ -76,6 +77,11 @@ export function ImportPanel({ demoJson, onImport }: ImportPanelProps) {
         0,
       )
     : 0;
+
+  const quality = useMemo(
+    () => (result?.ok ? analyzeCourse(result.course) : []),
+    [result],
+  );
 
   return (
     <section className="rounded-xl border border-line bg-surface p-5 sm:p-6">
@@ -228,6 +234,30 @@ export function ImportPanel({ demoJson, onImport }: ImportPanelProps) {
                 </li>
               ))}
             </ul>
+          )}
+
+          {quality.length > 0 && (
+            <div className="mt-3 rounded-xl border border-line bg-paper/70 p-3">
+              <p className="text-xs font-medium text-ink">
+                Стоит поправить перед импортом
+              </p>
+              <ul className="mt-1.5 space-y-1">
+                {quality.slice(0, 5).map((note, index) => (
+                  <li
+                    key={`${note.path}-${index}`}
+                    className="text-[11px] leading-relaxed text-muted"
+                  >
+                    {note.message}
+                  </li>
+                ))}
+              </ul>
+              {quality.length > 5 && (
+                <p className="mt-1.5 text-[11px] text-muted">И ещё {quality.length - 5}…</p>
+              )}
+              <p className="mt-2 text-[11px] leading-relaxed text-muted">
+                Это советы, а не ошибки схемы: импорт доступен.
+              </p>
+            </div>
           )}
 
           <button

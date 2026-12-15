@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { CourseBlueprint } from '../types';
 import {
   applyLessonPatchToBlueprint,
@@ -8,6 +8,7 @@ import {
   generateSkeleton,
   type BlueprintLesson,
 } from '../lib/aiGeneration';
+import { analyzeCourse } from '../lib/courseQuality';
 import { loadAiSettings, saveAiSettings, type AiSettings } from '../lib/aiSettings';
 import {
   FREE_MODEL_SUGGESTIONS,
@@ -82,6 +83,7 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
 
   const isBusy = busy !== null;
   const chat: ChatFn = (options) => openRouterChat(settings.apiKey, options);
+  const quality = useMemo(() => (blueprint ? analyzeCourse(blueprint) : []), [blueprint]);
 
   function abortGeneration() {
     abortRef.current?.abort();
@@ -645,6 +647,31 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
                     </li>
                   ))}
                 </ul>
+              )}
+
+              {quality.length > 0 && (
+                <div className="mt-3 rounded-xl border border-line bg-paper/70 p-3">
+                  <p className="text-xs font-medium text-ink">
+                    Проверка качества — {quality.length}{' '}
+                    {plural(quality.length, ['замечание', 'замечания', 'замечаний'])}
+                  </p>
+                  <ul className="mt-1.5 space-y-1">
+                    {quality.slice(0, 6).map((note, index) => (
+                      <li
+                        key={`${note.path}-${index}`}
+                        className="text-[11px] leading-relaxed text-muted"
+                      >
+                        {note.message}
+                      </li>
+                    ))}
+                  </ul>
+                  {quality.length > 6 && (
+                    <p className="mt-1.5 text-[11px] text-muted">И ещё {quality.length - 6}…</p>
+                  )}
+                  <p className="mt-2 text-[11px] leading-relaxed text-muted">
+                    Импорт не блокируется: это советы. Урок можно перегенерировать отдельно.
+                  </p>
+                </div>
               )}
 
               {busy === 'lessons' && progress.total > 0 && (
