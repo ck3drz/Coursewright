@@ -1,4 +1,4 @@
-import type { AppState, Course, CourseBlueprint, CourseProgress, CustomBlock, Quiz, QuizResult } from '../types';
+import type { AppState, Course, CourseBlueprint, CourseProgress, CourseTerm, CustomBlock, Quiz, QuizResult } from '../types';
 
 export const STORAGE_KEY = 'coursewright/state/v1';
 
@@ -53,6 +53,13 @@ function normalizeProgress(value: unknown): CourseProgress {
     progress.doneAt = {};
     for (const [key, timestamp] of Object.entries(value.doneAt)) {
       if (typeof timestamp === 'number') progress.doneAt[key] = timestamp;
+    }
+  }
+  if (isRecord(value.term)) {
+    const { start, deadline } = value.term;
+    const iso = /^\d{4}-\d{2}-\d{2}$/;
+    if (typeof start === 'string' && typeof deadline === 'string' && iso.test(start) && iso.test(deadline) && start <= deadline) {
+      progress.term = { start, deadline } satisfies CourseTerm;
     }
   }
   if (isRecord(value.quiz)) {

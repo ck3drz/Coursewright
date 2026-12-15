@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { AppState, Course, CourseBlueprint, Route } from './types';
+import type { AppState, Course, CourseBlueprint, Route, CourseTerm } from './types';
 import { createCourse, emptyProgress, loadState, saveState, touchCourse } from './lib/store';
 import { accountStateKey, loadAccountState } from './lib/syncStorage';
 import { useCloudSync } from './lib/useCloudSync';
@@ -242,6 +242,16 @@ export default function App() {
           [courseId]: { ...progress, done: nextDone, doneAt: nextDoneAt },
         },
       };
+    });
+  }
+
+  function handleSetTerm(courseId: string, term: CourseTerm | null) {
+    setState((prev) => {
+      const progress = prev.progress[courseId] ?? emptyProgress();
+      const next = { ...progress };
+      if (term) next.term = term;
+      else delete next.term;
+      return { ...prev, progress: { ...prev.progress, [courseId]: next } };
     });
   }
 
@@ -507,6 +517,8 @@ export default function App() {
               onCourseNoteChange={(note) => handleCourseNote(activeCourse.id, note)}
               onAddBlock={(title, content) => handleAddBlock(activeCourse.id, title, content)}
               onDeleteBlock={(blockId) => handleDeleteBlock(activeCourse.id, blockId)}
+              term={state.progress[activeCourse.id]?.term}
+              onTermChange={(term) => handleSetTerm(activeCourse.id, term)}
             />
           ) : (
             <NotFoundView message="Курс не найден — возможно, он был удалён из этой библиотеки." />

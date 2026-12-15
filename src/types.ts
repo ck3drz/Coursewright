@@ -71,6 +71,13 @@ export interface CourseProgress {
   quiz?: Record<string, QuizResult>;
   doneAt?: Record<string, number>;
   lastOpenedAt?: number;
+  term?: CourseTerm;
+}
+
+/** Даты в формате YYYY-MM-DD: когда начали курс и когда должны закончить. */
+export interface CourseTerm {
+  start: string;
+  deadline: string;
 }
 
 export interface CustomBlock {
