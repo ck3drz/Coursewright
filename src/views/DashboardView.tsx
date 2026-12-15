@@ -3,6 +3,8 @@ import { CourseCard } from '../components/CourseCard';
 import { ProgressRing } from '../components/Progress';
 import { ActivityHeatmap } from '../components/ActivityHeatmap';
 import { TermWarnings } from '../components/TermPanel';
+import { OverallPace, TrendSparkline } from '../components/TrendSparkline';
+import { trendSeries } from '../lib/pace';
 import { TYPE_LABEL } from '../lib/lessonTypes';
 import { courseStats, formatMinutes } from '../lib/plan';
 import { continueTarget, overviewStats } from '../lib/progressStats';
@@ -24,6 +26,7 @@ export function DashboardView({ courses, progress, onDelete }: DashboardViewProp
   const overview = overviewStats(courses, progress);
   const target = continueTarget(courses, progress);
   const targetStats = target ? courseStats(target.course, progress[target.course.id]) : null;
+  const targetTerm = target ? progress[target.course.id]?.term : undefined;
   const today = new Date();
 
   return (
@@ -72,6 +75,18 @@ export function DashboardView({ courses, progress, onDelete }: DashboardViewProp
               {formatMinutes(target.lesson.lesson.estimated_minutes)}
             </p>
           </div>
+          {targetTerm && (
+            <div className="w-full shrink-0 sm:w-80">
+              <TrendSparkline
+                series={trendSeries(target.course, progress[target.course.id], targetTerm)}
+                projectedMinutes={target.lesson.lesson.estimated_minutes}
+                className="h-24"
+              />
+              <p className="mt-1 text-[11px] text-muted">
+                План и факт · пунктир: +{formatMinutes(target.lesson.lesson.estimated_minutes)}, если отметить следующий урок
+              </p>
+            </div>
+          )}
           <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-on-accent">
             Продолжить
             <ArrowRightIcon className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
@@ -95,6 +110,7 @@ export function DashboardView({ courses, progress, onDelete }: DashboardViewProp
         </div>
       )}
 
+      <OverallPace courses={courses} progress={progress} />
       <TermWarnings courses={courses} progress={progress} />
 
       <div className="mt-6">

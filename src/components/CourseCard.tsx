@@ -1,5 +1,7 @@
 import type { Course, CourseProgress } from '../types';
 import { courseStats, formatMinutes } from '../lib/plan';
+import { trendSeries } from '../lib/pace';
+import { TrendSparkline } from './TrendSparkline';
 import { plural } from '../lib/text';
 import { ProgressBar } from './Progress';
 import { ArrowRightIcon, ClockIcon, TrashIcon } from './Icons';
@@ -44,6 +46,9 @@ export function CourseCard({ course, progress, onDelete }: CourseCardProps) {
       </a>
 
       <div className="mt-auto pt-6">
+        {progress?.term && (
+          <TrendSparkline series={trendSeries(course, progress, progress.term)} className="mb-3" />
+        )}
         <div className="flex items-baseline justify-between text-xs text-muted">
           <span>
             Пройдено {stats.done} из {stats.total}
