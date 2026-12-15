@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import type { Course, CourseProgress } from '../types';
 import { courseStats, flattenCourse, formatMinutes, lessonKey } from '../lib/plan';
 import { TYPE_LABEL, TYPE_STYLE } from '../lib/lessonTypes';
@@ -50,6 +51,31 @@ export function LessonView({
   const previous = position > 0 ? lessons[position - 1] : null;
   const next = position >= 0 && position < lessons.length - 1 ? lessons[position + 1] : null;
   const backHref = courseHref(course.id);
+  const nextHref = next ? lessonHref(course.id, next.moduleIndex, next.lessonIndex) : null;
+  const primaryLabel = done
+    ? next
+      ? 'Дальше'
+      : 'К курсу'
+    : next
+      ? 'Готово, дальше'
+      : 'Готово, к курсу';
+
+  function runPrimary() {
+    if (!done) onToggleDone(key, true);
+    window.location.hash = (nextHref ?? backHref).replace(/^#?/, '#');
+  }
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.altKey) {
+        event.preventDefault();
+        if (!done) onToggleDone(key, true);
+        window.location.hash = (nextHref ?? backHref).replace(/^#?/, '#');
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [done, key, nextHref, backHref, onToggleDone]);
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-8 sm:px-8">
@@ -87,18 +113,24 @@ export function LessonView({
           </span>
           <button
             type="button"
-            onClick={() => onToggleDone(key, !done)}
-            aria-pressed={done}
-            className={[
-              'ml-1 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition',
-              done
-                ? 'border border-accent/30 bg-accent-soft text-accent hover:bg-accent-soft/70'
-                : 'bg-accent text-on-accent hover:bg-accent-strong',
-            ].join(' ')}
+            onClick={runPrimary}
+            className="ml-1 inline-flex items-center gap-2 rounded-full bg-accent px-4 py-1.5 text-xs font-medium text-on-accent transition hover:bg-accent-strong"
           >
-            <CheckIcon className="h-3.5 w-3.5" />
-            {done ? 'Выполнено' : 'Отметить выполненным'}
+            {done ? <ArrowRightIcon className="h-3.5 w-3.5" /> : <CheckIcon className="h-3.5 w-3.5" />}
+            {primaryLabel}
+            <kbd className="rounded bg-white/15 px-1.5 py-0.5 font-mono text-[10px] font-normal">
+              Ctrl Enter
+            </kbd>
           </button>
+          {done && (
+            <button
+              type="button"
+              onClick={() => onToggleDone(key, false)}
+              className="text-xs text-muted underline-offset-4 transition hover:text-ink hover:underline"
+            >
+              Вернуть в работу
+            </button>
+          )}
         </div>
       </header>
 
