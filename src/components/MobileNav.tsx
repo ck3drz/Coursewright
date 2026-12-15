@@ -90,9 +90,9 @@ export function MobileNav({ route, user = null, authEnabled = false }: MobileNav
     <>
       <nav
         aria-label="Нижняя навигация"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-40 mx-auto max-w-md rounded-full border border-line bg-surface shadow-[0_8px_24px_-12px_rgba(17,17,17,0.35)] md:hidden"
       >
-        <div className="mx-auto flex max-w-md items-stretch px-2">
+        <div className="flex items-stretch px-2 py-1">
           <NavItem href="#/" active={inLibrary} label="Курсы" icon={<BookIcon className="h-5 w-5" />} />
           <NavItem
             href="#/schedule"
@@ -105,9 +105,7 @@ export function MobileNav({ route, user = null, authEnabled = false }: MobileNav
             aria-current={inImport ? 'page' : undefined}
             className="flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-[11px] text-muted"
           >
-            <span className="-my-1.5 flex h-8 w-11 items-center justify-center rounded-lg bg-accent text-on-accent">
-              <PlusIcon className="h-4 w-4" />
-            </span>
+            <PlusIcon className="h-5 w-5" />
             <span>Добавить</span>
           </a>
           {authEnabled && (
