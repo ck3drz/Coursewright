@@ -70,7 +70,7 @@ export function LessonView({
         <p className="text-[10px] text-muted">
           Модуль {moduleIndex + 1} · {module.title}
         </p>
-        <h1 className="mt-2 break-words font-display text-[2.1rem] leading-[1.08] tracking-tight sm:text-4xl">
+        <h1 className="wrap-anywhere mt-2 break-words font-display text-[2.1rem] leading-[1.08] tracking-tight sm:text-4xl">
           {lesson.title}
         </h1>
 
@@ -182,7 +182,7 @@ export function LessonView({
                 <span className="text-[10px] text-muted">
                   ← Предыдущий
                 </span>
-                <span className="mt-1 block text-sm font-medium leading-snug">
+                <span className="wrap-anywhere mt-1 block text-sm font-medium leading-snug">
                   {previous.lesson.title}
                 </span>
                 <span className="mt-0.5 block text-[11px] text-muted">{previous.moduleTitle}</span>
@@ -199,7 +199,7 @@ export function LessonView({
                 <span className="text-[10px] text-muted">
                   Следующий →
                 </span>
-                <span className="mt-1 block text-sm font-medium leading-snug">
+                <span className="wrap-anywhere mt-1 block text-sm font-medium leading-snug">
                   {next.lesson.title}
                 </span>
                 <span className="mt-0.5 block text-[11px] text-muted">{next.moduleTitle}</span>
@@ -247,7 +247,7 @@ export function LessonView({
             {next ? (
               <a
                 href={lessonHref(course.id, next.moduleIndex, next.lessonIndex)}
-                className="mt-2 block text-sm font-medium leading-snug transition hover:text-accent"
+                className="wrap-anywhere mt-2 block text-sm font-medium leading-snug transition hover:text-accent"
               >
                 {next.lesson.title}
                 <span className="mt-1 block text-[11px] font-normal text-muted">
