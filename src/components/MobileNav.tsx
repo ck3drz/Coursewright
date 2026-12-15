@@ -90,7 +90,7 @@ export function MobileNav({ route, user = null, authEnabled = false }: MobileNav
     <>
       <nav
         aria-label="Нижняя навигация"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         <div className="mx-auto flex max-w-md items-stretch px-2">
           <NavItem href="#/" active={inLibrary} label="Курсы" icon={<BookIcon className="h-5 w-5" />} />
