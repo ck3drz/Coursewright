@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { CourseBlueprint } from '../types';
 import type { ValidationIssue } from '../lib/validate';
 import { buildLessonPrompt, parseLessonMaterial, type LessonPatch } from '../lib/lessonMaterial';
+import { lessonQualityNotes } from '../lib/courseQuality';
 import { describeAiError, generateLesson } from '../lib/aiGeneration';
 import { loadAiSettings, saveAiSettings, type AiSettings } from '../lib/aiSettings';
 import {
@@ -55,6 +56,20 @@ export function LessonMaterial({
 
   const prompt = buildLessonPrompt(course, moduleIndex, lessonIndex);
 
+  function qualityWarnings(patch: LessonPatch, base: string[]): string[] {
+    const lesson = course.modules[moduleIndex]?.lessons[lessonIndex];
+    if (!lesson) return base;
+
+    const notes = lessonQualityNotes({
+      ...lesson,
+      content: patch.content,
+      resources: patch.resources ?? lesson.resources,
+      quiz: patch.quiz ?? lesson.quiz,
+    });
+
+    return [...new Set([...base, ...notes.map((note) => note.message)])];
+  }
+
   function apply() {
     const result = parseLessonMaterial(text);
     if (!result.ok) {
@@ -64,11 +79,12 @@ export function LessonMaterial({
     }
 
     setIssues(null);
-    setWarnings(result.warnings);
+    const nextWarnings = qualityWarnings(result.patch, result.warnings);
+    setWarnings(nextWarnings);
     setApplied(true);
     setText('');
     onApply(result.patch);
-    if (result.warnings.length === 0) setOpen(false);
+    if (nextWarnings.length === 0) setOpen(false);
   }
 
   function handleRememberChange(checked: boolean) {
@@ -114,10 +130,11 @@ export function LessonMaterial({
       });
 
       setAiNotice('');
-      setWarnings(result.warnings);
+      const nextWarnings = qualityWarnings(result.patch, result.warnings);
+      setWarnings(nextWarnings);
       setApplied(true);
       onApply(result.patch);
-      if (result.warnings.length === 0) setOpen(false);
+      if (nextWarnings.length === 0) setOpen(false);
     } catch (error) {
       setAiNotice('');
       if (controller.signal.aborted) {

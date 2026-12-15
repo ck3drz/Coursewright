@@ -8,7 +8,6 @@ import {
   generateLesson,
   generateSkeleton,
 } from './aiGeneration';
-import { buildSkeletonPrompt } from './prompt';
 
 function chatWith(responses: string[]): ChatFn {
   let index = 0;
@@ -106,6 +105,21 @@ describe('generateSkeleton', () => {
 
     expect(chat).toHaveBeenCalledTimes(2);
   });
+
+  it('снижает температуру на повторной попытке', async () => {
+    const temperatures: (number | undefined)[] = [];
+    let calls = 0;
+
+    const chat: ChatFn = async (options) => {
+      temperatures.push(options.temperature);
+      calls += 1;
+      return { content: calls === 1 ? 'не JSON' : JSON.stringify(demoBlueprint) };
+    };
+
+    await generateSkeleton(chat, { topic: 'Python' }, { model: 'test/model' });
+
+    expect(temperatures).toEqual([0.4, 0.2]);
+  });
 });
 
 describe('generateLesson', () => {
@@ -160,21 +174,20 @@ describe('generateLesson', () => {
     expect(result.attempts).toBe(2);
     expect(result.patch.content).toContain('Нормальный урок');
   });
-});
 
-describe('buildSkeletonPrompt', () => {
-  it('подставляет параметры запроса вместо плейсхолдеров', () => {
-    const prompt = buildSkeletonPrompt({
-      topic: 'Python',
-      audience: 'Новичкам',
-      duration: '4 недели',
-      hoursPerWeek: '2 часа',
+  it('требует объект quiz для урока-теста', async () => {
+    const chat = vi.fn<ChatFn>(async () => ({
+      content: JSON.stringify({ content: '## Коротко\n\nВступление.' }),
+    }));
+
+    await expect(
+      generateLesson(chat, demoBlueprint, 1, 3, { model: 'test/model', maxAttempts: 2 }),
+    ).rejects.toMatchObject({
+      name: 'AiGenerationError',
+      issues: [expect.objectContaining({ path: 'quiz' })],
     });
 
-    expect(prompt).toContain('«Python»');
-    expect(prompt).toContain('Кому: Новичкам. Срок: 4 недели. Сколько времени в неделю: 2 часа.');
-    expect(prompt).not.toContain('ТЕМА КУРСА');
-    expect(prompt).not.toContain('АУДИТОРИЯ');
+    expect(chat).toHaveBeenCalledTimes(2);
   });
 });
 

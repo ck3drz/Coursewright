@@ -172,7 +172,7 @@ async function requestWithRepair<T>(
         model: options.model,
         messages: current,
         signal: options.signal,
-        temperature: 0.4,
+        temperature: attempt === 1 ? 0.4 : 0.2,
         maxTokens,
       },
       options,
@@ -248,6 +248,26 @@ export function generateLesson(
   lessonIndex: number,
   options: AiGenerationOptions,
 ): Promise<LessonGenerationResult> {
+  const expectedType = blueprint.modules[moduleIndex]?.lessons[lessonIndex]?.type;
+
+  const parse = (raw: string): Parsed<LessonPatch> => {
+    const result = parseLesson(raw);
+    if (!result.ok) return result;
+    if (expectedType === 'quiz' && !result.value.quiz) {
+      return {
+        ok: false,
+        issues: [
+          {
+            path: 'quiz',
+            message:
+              'Для урока-теста нужен объект quiz с 3–5 вопросами, вариантами ответа и объяснениями.',
+          },
+        ],
+      };
+    }
+    return result;
+  };
+
   return requestWithRepair(
     chat,
     options,
@@ -259,7 +279,7 @@ export function generateLesson(
       },
       { role: 'user', content: buildLessonPrompt(blueprint, moduleIndex, lessonIndex) },
     ],
-    parseLesson,
+    parse,
     'Материал урока',
     3500,
   ).then((result) => ({

@@ -1,4 +1,10 @@
-import { SCHEMA_ID, type CourseBlueprint, type LessonResource, type Quiz } from '../types';
+import {
+  SCHEMA_ID,
+  type CourseBlueprint,
+  type LessonResource,
+  type LessonType,
+  type Quiz,
+} from '../types';
 import { parseLenientJson, validateBlueprint, type ValidationIssue } from './validate';
 
 export interface LessonPatch {
@@ -106,6 +112,86 @@ export function parseLessonMaterial(raw: string): LessonMaterialResult {
   };
 }
 
+/**
+ * Сколько текста ждать от модели: при 25 минутах — 1500–2700 символов,
+ * при 120 — 2800–4000. Слишком жёсткая планка ломает маленькие модели,
+ * слишком мягкая — пропускает конспекты в два абзаца.
+ */
+export function lessonLengthRange(minutes: number): { min: number; max: number } {
+  const min = Math.min(2800, Math.max(1200, Math.round((minutes * 60) / 100) * 100));
+  return { min, max: min + 1200 };
+}
+
+/** Короткая выжимка урока: подзаголовки или первое содержательное предложение. */
+export function summarizeLesson(content: string, maxLength = 180): string {
+  const headings = Array.from(content.matchAll(/^#{2,4}\s+(.+)$/gm))
+    .map((match) => match[1].trim())
+    .filter(Boolean);
+
+  if (headings.length > 0) {
+    const text = headings.slice(0, 5).join('; ');
+    return text.length > maxLength ? `${text.slice(0, maxLength - 1).trimEnd()}…` : text;
+  }
+
+  const prose = content
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/`[^`]*`/g, ' ')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[#>*_`~]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const firstSentence = prose.split(/(?<=[.!?])\s+/)[0] ?? '';
+  const text = (firstSentence.length >= 12 ? firstSentence : prose).trim();
+  if (!text) return '';
+  return text.length > maxLength ? `${text.slice(0, maxLength - 1).trimEnd()}…` : text;
+}
+
+/** Карта курса для промпта: текущий урок отмечен, далёкие модули сжаты. */
+export function buildCourseMap(
+  course: CourseBlueprint,
+  moduleIndex: number,
+  lessonIndex: number,
+): string {
+  const totalLessons = course.modules.reduce((sum, module) => sum + module.lessons.length, 0);
+  const lines: string[] = [];
+
+  course.modules.forEach((module, mi) => {
+    lines.push(`${mi + 1}. ${module.title}`);
+    const showLessons = totalLessons <= 40 || Math.abs(mi - moduleIndex) <= 1;
+
+    if (!showLessons) {
+      lines.push(`   · уроков: ${module.lessons.length}`);
+      return;
+    }
+
+    module.lessons.forEach((lesson, li) => {
+      const current = mi === moduleIndex && li === lessonIndex;
+      lines.push(`   ${current ? '→' : '·'} ${lesson.title}${current ? ' (текущий)' : ''}`);
+    });
+  });
+
+  const map = lines.join('\n');
+  return map.length > 3000 ? `${map.slice(0, 2999).trimEnd()}…` : map;
+}
+
+function typeGuidance(type: LessonType, range: { min: number; max: number }): string {
+  switch (type) {
+    case 'exercise':
+      return `— сформулируй задачу, входные данные и шаги решения; добавь критерии готовности и подсказку, а полное решение — в конце под заголовком «## Решение»; объём ${range.min}–${range.max} символов;`;
+    case 'project':
+      return `— опиши цель проекта, требования, план по шагам, критерии приёмки и что улучшить после базовой версии; объём ${range.min}–${range.max} символов;`;
+    case 'quiz':
+      return `— content — короткое вступление на 300–800 символов, основная нагрузка на вопросах quiz;`;
+    case 'video':
+      return `— материал самодостаточен без видео: объясни тему текстом, а в resources добавь 1–2 настоящих видео; объём ${range.min}–${range.max} символов;`;
+    case 'resource':
+      return `— content на 400–900 символов объясняет, зачем эти источники и в каком порядке их читать, а resources содержит 3–5 ссылок;`;
+    default:
+      return `— объясни тему с нуля, дай 2–3 примера и разбери типичную ошибку; закончи разделом «## Проверь себя» с 2–3 вопросами и короткими ответами; объём ${range.min}–${range.max} символов.`;
+  }
+}
+
 export function buildLessonPrompt(
   course: CourseBlueprint,
   moduleIndex: number,
@@ -129,10 +215,41 @@ export function buildLessonPrompt(
     .filter(Boolean)
     .join('\n');
 
-  const quizRule =
-    lesson.type === 'quiz'
-      ? `\nЭтот урок — тест. Добавь объект quiz с 3–5 вопросами, 3–4 вариантами, полем correct (индекс правильного) и объяснением каждого ответа.`
-      : '';
+  const covered = flat
+    .slice(0, Math.max(position, 0))
+    .filter((entry) => entry.flatLesson.content.trim())
+    .slice(-8)
+    .map((entry) => {
+      const summary = summarizeLesson(entry.flatLesson.content);
+      return summary
+        ? `— «${entry.flatLesson.title}»: ${summary}`
+        : `— «${entry.flatLesson.title}»`;
+    })
+    .join('\n');
+
+  const coveredBlock = covered
+    ? `\nУже разобрано в предыдущих уроках (не пересказывай это заново, опирайся как на известное):\n${covered}\n`
+    : '';
+
+  const range = lessonLengthRange(lesson.estimated_minutes);
+  const isQuiz = lesson.type === 'quiz';
+  const quizField = isQuiz
+    ? `,
+  "quiz": {
+    "pass_score": 80,
+    "questions": [
+      {
+        "prompt": "Проверочный вопрос",
+        "options": ["Вариант A", "Вариант B", "Вариант C"],
+        "correct": 1,
+        "explanation": "Почему правильный ответ именно такой"
+      }
+    ]
+  }`
+    : '';
+  const quizRule = isQuiz
+    ? `\nЭтот урок — тест. content — короткое вступление, а основная нагрузка на quiz: 3–5 вопросов по 3–4 варианта. У каждого вопроса есть correct (индекс правильного, начиная с 0) и explanation. Не ставь правильный ответ всегда на одну и ту же позицию, не повторяй варианты.`
+    : '';
 
   return `Ты — методист и автор учебного материала. Нужно написать ОДИН урок существующего курса, а не весь курс и не план.
 
@@ -141,31 +258,39 @@ export function buildLessonPrompt(
 — Цель: ${course.goal ?? 'не указана'}
 — Аудитория: ${course.audience ?? 'не указана'}
 — Срок: ${course.duration ?? 'не указан'}
-— Модуль: ${module.title}${module.description ? ` — ${module.description}` : ''}
+— Текущий модуль: ${module.title}${module.description ? ` — ${module.description}` : ''}
 — Урок: «${lesson.title}»
 — Тип урока: ${lesson.type}
 — Ориентировочная длительность: ${lesson.estimated_minutes} мин
 ${neighbours}
 
+Карта курса:
+${buildCourseMap(course, moduleIndex, lessonIndex)}
+${coveredBlock}
+Правила:
+— пиши только этот урок: не добавляй другие темы и не повторяй соседние уроки;
+— опирайся на уже разобранное, но не пересказывай его;
+— материал самостоятельный: человек проходит его на платформе, не открывая ссылки;
+${typeGuidance(lesson.type, range)}
+— Markdown: начинай с «##», не используй «#» — название урока уже есть на странице;
+— блоки кода — с языком (например, \`\`\`python), без HTML и внешних картинок;
+— не выдумывай версии, числа, имена и адреса; если не уверен, сформулируй общее правило;
+— resources: 1–3 реальных источника (для урока-подборки — 3–5) с подписью, зачем он нужен; если не уверен в точном адресе, дай главную страницу сайта; не используй example.com, localhost и поисковые ссылки;
+— не пиши «см. материалы», «изучите самостоятельно» или «подробнее по ссылке» вместо объяснения.
+
 Верни ТОЛЬКО валидный JSON одного урока без пояснений и без markdown-обёртки:
 
 {
-  "title": "${lesson.title}",
+  "title": ${JSON.stringify(lesson.title)},
   "type": "${lesson.type}",
   "estimated_minutes": ${lesson.estimated_minutes},
   "content": "Markdown-конспект урока",
   "resources": [
     { "title": "Название материала", "url": "https://..." }
-  ]
+  ]${quizField}
+}
+${quizRule}
+
+Экранируй переводы строк в JSON как \\n.`;
 }
 
-Требования к content:
-— самостоятельный материал, который проходят на платформе, не открывая ссылки;
-— 1500–3500 символов: объяснение с нуля, 2–4 примера, типичные ошибки, что проверить после урока;
-— Markdown: подзаголовки, списки, блоки кода;
-— не писать «см. материалы» или «изучите самостоятельно» вместо объяснения.
-
-resources — 1–3 реальные ссылки для углубления.${quizRule}
-
-Не повторяй дословно другие уроки и не добавляй темы, которых нет в плане.`;
-}

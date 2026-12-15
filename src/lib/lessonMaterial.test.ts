@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { demoBlueprint } from '../data/demo';
-import { buildLessonPrompt, parseLessonMaterial } from './lessonMaterial';
+import {
+  buildLessonPrompt,
+  lessonLengthRange,
+  parseLessonMaterial,
+  summarizeLesson,
+} from './lessonMaterial';
 
 describe('parseLessonMaterial', () => {
   it('принимает обычный Markdown', () => {
@@ -60,14 +65,55 @@ describe('buildLessonPrompt', () => {
     const prompt = buildLessonPrompt(demoBlueprint, 0, 0);
     expect(prompt).toContain('Python за 4 недели');
     expect(prompt).toContain('Как работает Python и где писать код');
-    expect(prompt).toContain('Модуль');
-    expect(prompt).toContain('1500–3500');
+    expect(prompt).toContain('Карта курса');
+    expect(prompt).toContain('(текущий)');
+    expect(prompt).toContain('1500–2700');
     expect(prompt).toContain('Следующий урок');
+    expect(prompt).toContain('не используй «#»');
   });
 
   it('добавляет требование теста для quiz-урока', () => {
     const prompt = buildLessonPrompt(demoBlueprint, 1, 3);
     expect(prompt).toContain('Этот урок — тест');
-    expect(prompt).toContain('quiz');
+    expect(prompt).toContain('"quiz"');
+  });
+
+  it('передаёт пройденное, чтобы уроки не повторялись', () => {
+    const prompt = buildLessonPrompt(demoBlueprint, 1, 0);
+    expect(prompt).toContain('Уже разобрано в предыдущих уроках');
+    expect(prompt).toContain('Python — это язык');
+    expect(prompt).not.toContain('→ Как работает Python');
+  });
+});
+
+describe('lessonLengthRange', () => {
+  it('масштабирует объём по длительности', () => {
+    expect(lessonLengthRange(15)).toEqual({ min: 1200, max: 2400 });
+    expect(lessonLengthRange(25)).toEqual({ min: 1500, max: 2700 });
+    expect(lessonLengthRange(120)).toEqual({ min: 2800, max: 4000 });
+  });
+});
+
+describe('summarizeLesson', () => {
+  it('собирает подзаголовки', () => {
+    expect(summarizeLesson('## Переменные\n\nТекст.\n\n## Типы\n\nЕщё текст.')).toBe(
+      'Переменные; Типы',
+    );
+  });
+
+  it('падает до первого предложения', () => {
+    expect(summarizeLesson('Python — это язык. Он читает файл.')).toBe('Python — это язык.');
+  });
+
+  it('берёт больше текста, если первое предложение — одно слово', () => {
+    expect(summarizeLesson('Задача. Напишите программу, которая считает сумму.')).toContain(
+      'Напишите программу',
+    );
+  });
+
+  it('обрезает длинную выжимку', () => {
+    const summary = summarizeLesson('Слово '.repeat(100), 20);
+    expect(summary.length).toBeLessThanOrEqual(20);
+    expect(summary.endsWith('…')).toBe(true);
   });
 });
