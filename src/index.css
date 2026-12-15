@@ -87,6 +87,12 @@
 }
 
 @layer base {
+  html,
+  body {
+    /* Элементы, уехавшие за правый край (панели), не дают горизонтальной прокрутки в Safari. */
+    overflow-x: clip;
+  }
+
   html {
     scroll-behavior: smooth;
   }
