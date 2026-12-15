@@ -52,4 +52,4 @@ Coursewright is a client-only React SPA that turns a Course Blueprint JSON into 
 - Tailwind 4 runs through `@tailwindcss/vite`; theme tokens (colors, fonts) are defined in `src/index.css` under `@theme` (for example `bg-paper`, `text-ink`, `font-display`). Prefer tokens over raw hex values.
 - TypeScript is strict with `noUnusedLocals` and `noUnusedParameters`; `pnpm build` fails on unused imports or parameters.
 - Vitest runs in the `node` environment and only includes `src/**/*.test.ts`. There is no DOM/test setup, so DOM tests or `.test.tsx` files will not run without changing `vite.config.ts`.
-- Notes, custom blocks, quiz results, and schedule overrides are included in account sync. `courseToJson` exports course/module/lesson content (it omits quizzes and progress); `courseToMarkdown` includes progress and custom blocks.
+- Course terms, notes, custom blocks, quiz results, and schedule overrides are included in account sync. `courseToJson` exports course/module/lesson content (it omits quizzes and progress); `courseToMarkdown` includes progress and custom blocks.

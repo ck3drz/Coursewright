@@ -25,6 +25,19 @@ describe('reconcileAppState', () => {
     );
   });
 
+  it('keeps a newly set course term through sync with an older cloud snapshot', () => {
+    const course = createCourse(demoBlueprint, 'import');
+    const base = state(course);
+    const local = structuredClone(base);
+    local.progress[course.id].term = { start: '2026-12-15', deadline: '2027-01-12' };
+    const remote = structuredClone(base);
+
+    const result = reconcileAppState(base, local, remote);
+
+    expect(result.conflicts).toEqual([]);
+    expect(result.state.progress[course.id].term).toEqual(local.progress[course.id].term);
+  });
+
   it('requires an explicit choice when the same course ID has different content', () => {
     const localCourse = createCourse(demoBlueprint, 'import');
     const remoteCourse = structuredClone(localCourse);

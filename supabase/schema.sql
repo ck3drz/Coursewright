@@ -48,6 +48,7 @@ create table if not exists public.course_notes (
   course_id uuid not null references public.courses (id) on delete cascade,
   note text,
   blocks jsonb not null default '[]'::jsonb,
+  term jsonb,
   updated_at timestamptz not null default now(),
   deleted_at timestamptz,
   primary key (user_id, course_id)
@@ -69,6 +70,7 @@ alter table public.courses add column if not exists deleted_at timestamptz;
 alter table public.courses add column if not exists client_id text;
 alter table public.lesson_progress add column if not exists deleted_at timestamptz;
 alter table public.course_notes add column if not exists deleted_at timestamptz;
+alter table public.course_notes add column if not exists term jsonb;
 alter table public.schedule add column if not exists deleted_at timestamptz;
 
 -- client_id сохраняет исходный строковый ID приложения (например, ID демо-курса),
