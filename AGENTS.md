@@ -10,6 +10,7 @@ Coursewright is a client-only React SPA that turns a Course Blueprint JSON into 
 - `pnpm test` — Vitest, currently 126 tests.
   - Single file: `pnpm test src/lib/validate.test.ts`
   - Single test: `pnpm test -t "имя теста"`
+- `pnpm test:e2e` — Playwright against a production build. `scripts/e2e-server.mjs` builds with fake Supabase env vars (so the login forms render) and serves on `http://127.0.0.1:4173`; ten scenarios cover the guest flow, import validation, login tabs and Russian errors, and the offline shell. Needs `pnpm exec playwright install chromium` once; CI installs it and uploads `test-results/` on failure.
 - `pnpm serve` — serves `dist` at `http://127.0.0.1:4173` with SPA fallback to `index.html`. `pnpm preview` is Vite's own preview server.
 - `pnpm check:hosting` — verifies that CSP in `public/_headers`, `vercel.json` and the meta tag in built `dist/index.html` match, still allow `https://openrouter.ai` and `https://*.supabase.co`, and include `worker-src` / `manifest-src`; also checks `dist/sw.js`, the manifest, icon sizes and `no-cache` rules. Run `pnpm build` first; it is also a CI step.
 - Windows launcher: `pwsh -ExecutionPolicy Bypass -File .\start.ps1` (`-Dev`, `-Port 8080`, `-NoBrowser`). It invokes Vite directly, so it does not run `tsc`; use `pnpm build` for a full typechecked build.
@@ -19,6 +20,7 @@ Coursewright is a client-only React SPA that turns a Course Blueprint JSON into 
 ## Layout
 
 - `src/App.tsx` — manual hash router plus all top-level state mutations.
+- `e2e/` — Playwright specs (`*.spec.ts`); `playwright.config.ts` and `scripts/e2e-server.mjs` build and serve the app for them. Not part of Vitest: `pnpm test` runs only `src/**/*.test.ts` in Node.
 - `src/views/` — one component per route: dashboard, landing, import, AI generation, course, lesson, format, about, login, account.
 - `src/components/` — UI pieces; `src/lib/` — pure logic with colocated `*.test.ts`; `src/data/demo.ts` — demo course used by tests.
 - `src/lib/openrouter.ts` — BYOK OpenRouter client; `src/lib/aiGeneration.ts` — skeleton/lesson generation with validation-repair loops; `src/lib/aiSettings.ts` — separate localStorage key for the API key.
