@@ -88,7 +88,7 @@ export function CourseView({
           <span>Course Blueprint v1</span>
         </div>
 
-        <h1 className="mt-4 max-w-3xl font-display text-[2.4rem] leading-[1.08] tracking-tight sm:text-5xl">
+        <h1 className="wrap-anywhere mt-4 max-w-3xl font-display text-[2.4rem] leading-[1.08] tracking-tight sm:text-5xl">
           {course.title}
         </h1>
 
@@ -128,7 +128,7 @@ export function CourseView({
         </div>
       </header>
 
-      <div className="mt-8 grid items-start gap-10 xl:grid-cols-[minmax(0,1fr)_19rem]">
+      <div className="mt-8 grid grid-cols-1 items-start gap-10 xl:grid-cols-[minmax(0,1fr)_19rem]">
         <div className="min-w-0">
           {course.modules.map((module, moduleIndex) => {
             const moduleProgress = moduleStats(course, moduleIndex, progress);
@@ -139,15 +139,15 @@ export function CourseView({
                 className="mt-10 scroll-mt-24 first:mt-0"
               >
                 <div className="flex items-baseline justify-between gap-4">
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-[10px] text-muted">
                       Модуль {moduleIndex + 1}
                     </p>
-                    <h2 className="mt-1 font-display text-2xl leading-tight tracking-tight">
+                    <h2 className="wrap-anywhere mt-1 font-display text-2xl leading-tight tracking-tight">
                       {module.title}
                     </h2>
                     {module.description && (
-                      <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted">
+                      <p className="wrap-anywhere mt-1.5 max-w-2xl text-sm leading-relaxed text-muted">
                         {module.description}
                       </p>
                     )}
