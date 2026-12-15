@@ -261,3 +261,10 @@ details[open] > summary .details-chevron {
     scroll-behavior: auto !important;
   }
 }
+
+@layer utilities {
+  .wrap-anywhere {
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+}

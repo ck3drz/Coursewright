@@ -141,7 +141,7 @@ function CourseOutline({
                             {done && <CheckIcon className="h-2.5 w-2.5" />}
                           </span>
                           <span className="min-w-0 flex-1">
-                            <span className="block">{lesson.title}</span>
+                            <span className="wrap-anywhere block">{lesson.title}</span>
                             <span className="block text-[11px] text-subtle">
                               {TYPE_LABEL[lesson.type]} · {lesson.estimated_minutes} мин
                             </span>

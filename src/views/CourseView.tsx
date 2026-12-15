@@ -196,7 +196,7 @@ export function CourseView({
                               </span>
                             </span>
                             <span
-                              className={`mt-1 block truncate font-display text-[1.05rem] leading-snug ${
+                              className={`wrap-anywhere mt-1 block font-display text-[1.05rem] leading-snug ${
                                 done ? 'text-muted' : 'text-ink'
                               }`}
                             >
@@ -273,7 +273,7 @@ export function CourseView({
             {next ? (
               <div className="mt-4 rounded-xl border border-line/70 bg-paper/60 p-3">
                 <p className="text-[10px] text-muted">Следующий шаг</p>
-                <p className="mt-1.5 text-sm font-medium leading-snug">{next.lesson.title}</p>
+                <p className="wrap-anywhere mt-1.5 text-sm font-medium leading-snug">{next.lesson.title}</p>
                 <p className="mt-1 text-[11px] text-muted">
                   {TYPE_LABEL[next.lesson.type]} · {formatMinutes(next.lesson.estimated_minutes)}
                 </p>
