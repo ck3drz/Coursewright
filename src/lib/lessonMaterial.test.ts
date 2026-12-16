@@ -70,11 +70,14 @@ describe('buildLessonPrompt', () => {
     expect(prompt).toContain('1500–2700');
     expect(prompt).toContain('Следующий урок');
     expect(prompt).toContain('не используй «#»');
+    expect(prompt).toContain('свяжи результат обучения, объяснение, пример и самостоятельное применение');
   });
 
   it('добавляет требование теста для quiz-урока', () => {
     const prompt = buildLessonPrompt(demoBlueprint, 1, 3);
     expect(prompt).toContain('Этот урок — тест');
+    expect(prompt).toContain('3–5 вопросов');
+    expect(prompt).toContain('explanation');
     expect(prompt).toContain('"quiz"');
   });
 
