@@ -1,12 +1,11 @@
-export const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
+import { chatEndpoint, getAiProvider, type AiProviderId } from './aiProviders';
 
-export const DEFAULT_OPENROUTER_MODEL = 'google/gemma-4-31b-it:free';
-
-export const FREE_MODEL_SUGGESTIONS = [
-  DEFAULT_OPENROUTER_MODEL,
-  'google/gemma-4-26b-a4b-it:free',
-  'meta/muse-ember-1.1:free',
-];
+/** Подключение к OpenAI-совместимому API: ключ, провайдер и адрес своего сервера. */
+export interface AiConnection {
+  provider: AiProviderId;
+  baseUrl?: string;
+  apiKey: string;
+}
 
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant';
@@ -29,10 +28,11 @@ export interface ChatResult {
 
 export type ChatFn = (options: ChatOptions) => Promise<ChatResult>;
 
-export class OpenRouterError extends Error {
+export class AiApiError extends Error {
   readonly status: number;
   readonly retryAfter: number | null;
   readonly provider: string | null;
+  readonly providerLabel: string;
   readonly code: string | null;
   readonly retryable: boolean;
 
@@ -42,15 +42,17 @@ export class OpenRouterError extends Error {
     retryAfter: number | null = null,
     details: {
       provider?: string | null;
+      providerLabel?: string;
       code?: string | null;
       retryable?: boolean;
     } = {},
   ) {
     super(message);
-    this.name = 'OpenRouterError';
+    this.name = 'AiApiError';
     this.status = status;
     this.retryAfter = retryAfter;
     this.provider = details.provider ?? null;
+    this.providerLabel = details.providerLabel ?? 'Провайдер';
     this.code = details.code ?? null;
     this.retryable = details.retryable ?? false;
   }
@@ -63,7 +65,7 @@ function retryAfterSeconds(response: Response): number | null {
   return Number.isFinite(seconds) ? seconds : null;
 }
 
-async function responseError(response: Response): Promise<OpenRouterError> {
+async function responseError(response: Response, providerLabel: string): Promise<AiApiError> {
   let detail = '';
   let provider: string | null = null;
   let code: string | null = null;
@@ -90,6 +92,11 @@ async function responseError(response: Response): Promise<OpenRouterError> {
           }
         }
         if (!provider && typeof root.provider === 'string') provider = root.provider;
+        if (!detail && typeof root.message === 'string') detail = root.message;
+        if (!detail && typeof root.detail === 'string') detail = root.detail;
+        if (!code && (typeof root.code === 'string' || typeof root.code === 'number')) {
+          code = String(root.code);
+        }
         if (!detail) detail = text;
       } else {
         detail = text;
@@ -101,9 +108,10 @@ async function responseError(response: Response): Promise<OpenRouterError> {
     detail = '';
   }
 
-  const message = detail.trim() || `OpenRouter вернул HTTP ${response.status}.`;
-  return new OpenRouterError(response.status, message, retryAfterSeconds(response), {
+  const message = detail.trim() || `${providerLabel} вернул HTTP ${response.status}.`;
+  return new AiApiError(response.status, message, retryAfterSeconds(response), {
     provider,
+    providerLabel,
     code,
   });
 }
@@ -201,7 +209,7 @@ function parseCompletion(value: unknown): ParsedCompletion {
 }
 
 function emptyResponseMessage(completion: ParsedCompletion): string {
-  if (completion.finishReason === 'length') {
+  if (completion.finishReason === 'length' || completion.finishReason === 'max_tokens') {
     return 'Модель обрезала ответ по лимиту токенов. Повторите запрос или выберите другую модель.';
   }
   if (completion.finishReason === 'content_filter') {
@@ -246,25 +254,79 @@ function withTimeout(signal: AbortSignal | undefined, timeoutMs: number): Timeou
   };
 }
 
-function timeoutError(timeoutMs: number): OpenRouterError {
+function timeoutError(timeoutMs: number, providerLabel: string): AiApiError {
   const seconds = Math.round(timeoutMs / 1000);
-  return new OpenRouterError(
+  return new AiApiError(
     0,
     `Модель не ответила за ${seconds} с. Попробуйте другую модель или повторите запрос позже.`,
+    null,
+    { providerLabel },
   );
 }
 
-export async function openRouterChat(
-  apiKey: string,
+/**
+ * Некоторые модели не принимают temperature или требуют другой лимит токенов.
+ * Вместо выбора модели «на глаз» один раз перестраиваем тело по тексту ошибки.
+ */
+function adjustBodyForParameters(
+  errorText: string,
+  body: Record<string, unknown>,
+): Record<string, unknown> | null {
+  if (!/unsupported|not support|invalid/i.test(errorText)) return null;
+
+  const next = { ...body };
+  let changed = false;
+
+  if (next.temperature !== undefined && /temperature/i.test(errorText)) {
+    delete next.temperature;
+    changed = true;
+  }
+
+  if (next.max_tokens !== undefined && /max_tokens/i.test(errorText)) {
+    next.max_completion_tokens = next.max_tokens;
+    delete next.max_tokens;
+    changed = true;
+  } else if (
+    next.max_completion_tokens !== undefined &&
+    /max_completion_tokens/i.test(errorText)
+  ) {
+    next.max_tokens = next.max_completion_tokens;
+    delete next.max_completion_tokens;
+    changed = true;
+  }
+
+  return changed ? next : null;
+}
+
+export async function chatCompletion(
+  connection: AiConnection,
   options: ChatOptions,
   fetchImpl: typeof fetch = fetch,
 ): Promise<ChatResult> {
+  const provider = getAiProvider(connection.provider);
+  const endpoint = chatEndpoint(provider.id, connection.baseUrl ?? '');
+
+  if (!endpoint) {
+    throw new AiApiError(
+      0,
+      `Укажите адрес сервера с OpenAI-совместимым API для «${provider.label}».`,
+      null,
+      { providerLabel: provider.label },
+    );
+  }
+
+  const apiKey = connection.apiKey.trim();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    Authorization: `Bearer ${apiKey.trim()}`,
+    ...(provider.headers ?? {}),
   };
 
-  if (typeof window !== 'undefined') {
+  if (apiKey) {
+    headers.Authorization = `Bearer ${apiKey}`;
+    if (provider.id === 'anthropic') headers['x-api-key'] = apiKey;
+  }
+
+  if (provider.id === 'openrouter' && typeof window !== 'undefined') {
     headers['HTTP-Referer'] = window.location.origin;
     headers['X-Title'] = 'Coursewright';
   }
@@ -272,49 +334,66 @@ export async function openRouterChat(
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const guard = withTimeout(options.signal, timeoutMs);
 
-  try {
-    let response: Response;
+  const body: Record<string, unknown> = {
+    model: options.model,
+    messages: options.messages,
+    temperature: options.temperature ?? 0.4,
+  };
+  body[provider.tokenParam] = options.maxTokens ?? 4096;
+
+  async function send(payload: Record<string, unknown>): Promise<Response> {
     try {
-      response = await fetchImpl(OPENROUTER_URL, {
+      return await fetchImpl(endpoint as string, {
         method: 'POST',
         signal: guard.signal,
         headers,
-        body: JSON.stringify({
-          model: options.model,
-          messages: options.messages,
-          temperature: options.temperature ?? 0.4,
-          max_tokens: options.maxTokens ?? 4096,
-        }),
+        body: JSON.stringify(payload),
       });
     } catch (error) {
-      if (guard.didTimeout()) throw timeoutError(timeoutMs);
+      if (guard.didTimeout()) throw timeoutError(timeoutMs, provider.label);
       if ((error as Error).name === 'AbortError') throw error;
-      throw new OpenRouterError(
+      throw new AiApiError(
         0,
-        'Не удалось связаться с OpenRouter. Проверьте интернет, VPN или блокировку запросов браузером.',
+        `Не удалось связаться с ${provider.label}. Проверьте интернет, VPN или блокировку запросов браузером.`,
+        null,
+        { providerLabel: provider.label },
       );
     }
+  }
 
-    if (!response.ok) throw await responseError(response);
+  try {
+    let response = await send(body);
+    if (response.status === 400) {
+      const adjusted = adjustBodyForParameters(await response.clone().text(), body);
+      if (adjusted) response = await send(adjusted);
+    }
+
+    if (!response.ok) throw await responseError(response, provider.label);
 
     let payload: unknown;
     try {
       payload = await response.json();
     } catch (error) {
-      if (guard.didTimeout()) throw timeoutError(timeoutMs);
+      if (guard.didTimeout()) throw timeoutError(timeoutMs, provider.label);
       if ((error as Error).name === 'AbortError') throw error;
-      throw new OpenRouterError(response.status, 'OpenRouter вернул ответ, который не является JSON.');
+      throw new AiApiError(
+        response.status,
+        `${provider.label} вернул ответ, который не является JSON.`,
+        null,
+        { providerLabel: provider.label },
+      );
     }
 
     const completion = parseCompletion(payload);
 
     if (completion.error) {
-      throw new OpenRouterError(
+      throw new AiApiError(
         response.status,
         completion.error.message,
         retryAfterSeconds(response),
         {
           provider: completion.error.provider ?? null,
+          providerLabel: provider.label,
           code: completion.error.code ?? null,
           retryable: true,
         },
@@ -322,7 +401,8 @@ export async function openRouterChat(
     }
 
     if (!completion.content.trim()) {
-      throw new OpenRouterError(response.status, emptyResponseMessage(completion), null, {
+      throw new AiApiError(response.status, emptyResponseMessage(completion), null, {
+        providerLabel: provider.label,
         retryable: true,
       });
     }

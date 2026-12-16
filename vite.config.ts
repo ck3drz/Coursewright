@@ -18,7 +18,7 @@ const BUILD_CSP = [
   "font-src 'self'",
   "worker-src 'self'",
   "manifest-src 'self'",
-  "connect-src 'self' https://openrouter.ai https://*.supabase.co",
+  "connect-src 'self' https: http://localhost:* http://127.0.0.1:* https://*.supabase.co",
   "form-action 'self'",
 ].join('; ');
 

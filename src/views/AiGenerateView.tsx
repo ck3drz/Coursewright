@@ -6,16 +6,23 @@ import {
   flattenBlueprintLessons,
   generateLesson,
   generateSkeleton,
+  retryReason,
   type BlueprintLesson,
 } from '../lib/aiGeneration';
 import { analyzeCourse } from '../lib/courseQuality';
-import { loadAiSettings, saveAiSettings, type AiSettings } from '../lib/aiSettings';
 import {
-  FREE_MODEL_SUGGESTIONS,
-  OpenRouterError,
-  openRouterChat,
-  type ChatFn,
-} from '../lib/openrouter';
+  loadAiSettings,
+  resolvedModel,
+  saveAiSettings,
+  type AiSettings,
+} from '../lib/aiSettings';
+import {
+  AI_PROVIDERS,
+  chatEndpoint,
+  getAiProvider,
+  type AiProviderId,
+} from '../lib/aiProviders';
+import { AiApiError, chatCompletion, type ChatFn } from '../lib/aiApi';
 import { formatMinutes } from '../lib/plan';
 import { TYPE_LABEL } from '../lib/lessonTypes';
 import { plural } from '../lib/text';
@@ -82,7 +89,9 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
   const abortRef = useRef<AbortController | null>(null);
 
   const isBusy = busy !== null;
-  const chat: ChatFn = (options) => openRouterChat(settings.apiKey, options);
+  const provider = getAiProvider(settings.provider);
+  const activeModel = resolvedModel(settings);
+  const chat: ChatFn = (options) => chatCompletion(settings, options);
   const quality = useMemo(() => (blueprint ? analyzeCourse(blueprint) : []), [blueprint]);
 
   function abortGeneration() {
@@ -95,12 +104,24 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
     saveAiSettings(next);
   }
 
-  function retryNotice({ delayMs, error }: { delayMs: number; error: OpenRouterError }) {
+  function handleProviderChange(providerId: AiProviderId) {
+    if (isBusy) return;
+    const preset = getAiProvider(providerId);
+    // Ключи разных сервисов несовместимы, поэтому при смене провайдера его нужно ввести заново.
+    const next: AiSettings = {
+      ...settings,
+      provider: providerId,
+      model: preset.defaultModel,
+      apiKey: '',
+    };
+    setSettings(next);
+    saveAiSettings(next);
+    setMessage('');
+  }
+
+  function retryNotice({ delayMs, error }: { delayMs: number; error: AiApiError }) {
     const seconds = Math.ceil(delayMs / 1000);
-    const reason =
-      error.status === 200
-        ? 'Модель вернула пустой ответ.'
-        : 'Модель ограничила запросы.';
+    const reason = retryReason(error);
     setMessage(seconds > 0 ? `${reason} Повторяю через ${seconds} с…` : `${reason} Повторяю…`);
   }
 
@@ -110,12 +131,18 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
       setMessage('Укажите тему курса.');
       return;
     }
-    if (!settings.apiKey.trim()) {
-      setMessage('Введите API-ключ OpenRouter.');
+    if (provider.requiresKey && !settings.apiKey.trim()) {
+      setMessage(`Введите API-ключ ${provider.label}.`);
       return;
     }
-    if (!settings.model.trim()) {
-      setMessage('Укажите ID модели OpenRouter.');
+    if (!chatEndpoint(settings.provider, settings.baseUrl)) {
+      setMessage(
+        'Укажите адрес сервера с OpenAI-совместимым API, например http://localhost:11434/v1.',
+      );
+      return;
+    }
+    if (!activeModel) {
+      setMessage('Укажите ID модели.');
       return;
     }
 
@@ -135,7 +162,7 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
       const result = await generateSkeleton(
         chat,
         { topic, audience, duration, hoursPerWeek },
-        { model: settings.model, signal: controller.signal, onRetry: retryNotice },
+        { model: activeModel, signal: controller.signal, onRetry: retryNotice },
       );
       setBlueprint(result.blueprint);
       setWarnings(result.warnings);
@@ -194,7 +221,7 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
             current,
             item.moduleIndex,
             item.lessonIndex,
-            { model: settings.model, signal: controller.signal, onRetry: retryNotice },
+            { model: activeModel, signal: controller.signal, onRetry: retryNotice },
           );
           current = applyLessonPatchToBlueprint(
             current,
@@ -215,7 +242,7 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
               message: info.message,
             },
           ]);
-          if (error instanceof OpenRouterError) {
+          if (error instanceof AiApiError) {
             fatalError = info.message;
             break;
           }
@@ -270,7 +297,7 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
         blueprint,
         item.moduleIndex,
         item.lessonIndex,
-        { model: settings.model, signal: controller.signal, onRetry: retryNotice },
+        { model: activeModel, signal: controller.signal, onRetry: retryNotice },
       );
       const next = applyLessonPatchToBlueprint(
         blueprint,
@@ -331,26 +358,29 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
             Экспериментальный режим
           </p>
           <h1 className="mt-2 font-display text-4xl tracking-tight sm:text-5xl">
-            Курс через OpenRouter
+            Курс через AI-провайдера
           </h1>
           <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted">
-            Ключ OpenRouter хранится только в вашем браузере. Сначала модель соберёт каркас, затем
-            материалы уроков — по одному запросу. Ручной импорт JSON остаётся на странице{' '}
+            Свой ключ OpenRouter, OpenAI, Gemini, Anthropic или другого сервиса с
+            OpenAI-совместимым API. Сначала модель соберёт каркас, затем материалы уроков — по
+            одному запросу. Ручной импорт JSON остаётся на странице{' '}
             <a href="#/import" className="font-medium text-accent hover:underline">
               «Импорт»
             </a>
             .
           </p>
         </div>
-        <a
-          href="https://openrouter.ai/models?max_price=0"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-muted transition hover:border-accent/40 hover:text-ink"
-        >
-          Бесплатные модели
-          <ArrowRightIcon className="h-3.5 w-3.5" />
-        </a>
+        {provider.keysUrl && (
+          <a
+            href={provider.keysUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-muted transition hover:border-accent/40 hover:text-ink"
+          >
+            Ключ {provider.label}
+            <ArrowRightIcon className="h-3.5 w-3.5" />
+          </a>
+        )}
       </div>
 
       <div className="mt-8 grid items-start gap-6 lg:grid-cols-[0.9fr_1.1fr]">
@@ -360,8 +390,8 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
               <div>
                 <h2 className="font-display text-xl">Подключение</h2>
                 <p className="mt-1 text-xs leading-relaxed text-muted">
-                  Создайте ключ в OpenRouter и вставьте его сюда. Ключ нужен только для запросов к
-                  модели.
+                  Выберите провайдера и вставьте свой ключ. Запросы идут из браузера прямо в
+                  выбранный сервис.
                 </p>
               </div>
               <span className="rounded-full bg-accent-soft px-2.5 py-1 text-[10px] font-medium text-accent">
@@ -370,8 +400,52 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
             </div>
 
             <label className="mt-4 block">
+              <span className="text-[11px] text-muted">Провайдер</span>
+              <select
+                value={settings.provider}
+                onChange={(event) =>
+                  handleProviderChange(event.target.value as AiProviderId)
+                }
+                disabled={isBusy}
+                className="mt-1.5 w-full rounded-xl border border-line bg-paper/60 px-3 py-2 text-sm text-ink focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:opacity-60"
+              >
+                {AI_PROVIDERS.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            {settings.provider === 'custom' && (
+              <label className="mt-3 block">
+                <span className="text-[11px] text-muted">Адрес сервера</span>
+                <input
+                  type="url"
+                  value={settings.baseUrl}
+                  onChange={(event) =>
+                    setSettings((prev) => ({ ...prev, baseUrl: event.target.value }))
+                  }
+                  onBlur={(event) =>
+                    saveAiSettings({ ...settings, baseUrl: event.currentTarget.value })
+                  }
+                  placeholder="http://localhost:11434/v1"
+                  autoComplete="off"
+                  spellCheck={false}
+                  disabled={isBusy}
+                  className="mt-1.5 w-full rounded-xl bg-[#111111] px-3 py-2 font-mono text-xs text-[#f2f2f2] placeholder:text-[#f2f2f2]/40 focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:opacity-60"
+                />
+                <span className="mt-1 block text-[11px] leading-relaxed text-muted">
+                  Адрес до /v1: клиент сам добавит /chat/completions. Для Ollama хватит
+                  http://localhost:11434/v1.
+                </span>
+              </label>
+            )}
+
+            <label className="mt-3 block">
               <span className="text-[11px] text-muted">
-                API-ключ OpenRouter
+                API-ключ {provider.label}
+                {provider.requiresKey ? '' : ' (если нужен)'}
               </span>
               <input
                 type="password"
@@ -382,20 +456,22 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
                 onBlur={(event) =>
                   saveAiSettings({ ...settings, apiKey: event.currentTarget.value })
                 }
-                placeholder="sk-or-v1-..."
+                placeholder={provider.keyPlaceholder}
                 autoComplete="off"
                 disabled={isBusy}
                 className="mt-1.5 w-full rounded-xl bg-[#111111] px-3 py-2 font-mono text-xs text-[#f2f2f2] placeholder:text-[#f2f2f2]/40 focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:opacity-60"
               />
             </label>
-            <a
-              href="https://openrouter.ai/keys"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-1 inline-flex text-[11px] text-accent hover:underline"
-            >
-              Получить ключ в OpenRouter →
-            </a>
+            {provider.keysUrl && (
+              <a
+                href={provider.keysUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-1 inline-flex text-[11px] text-accent hover:underline"
+              >
+                Получить ключ в {provider.label} →
+              </a>
+            )}
 
             <label className="mt-3 block">
               <span className="text-[11px] text-muted">
@@ -403,7 +479,7 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
               </span>
               <input
                 type="text"
-                list="openrouter-models"
+                list="ai-models"
                 value={settings.model}
                 onChange={(event) =>
                   setSettings((prev) => ({ ...prev, model: event.target.value }))
@@ -411,18 +487,17 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
                 onBlur={(event) =>
                   saveAiSettings({ ...settings, model: event.currentTarget.value })
                 }
+                placeholder={provider.defaultModel || 'ID модели'}
                 disabled={isBusy}
                 className="mt-1.5 w-full rounded-xl bg-[#111111] px-3 py-2 font-mono text-xs text-[#f2f2f2] placeholder:text-[#f2f2f2]/40 focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:opacity-60"
               />
-              <datalist id="openrouter-models">
-                {FREE_MODEL_SUGGESTIONS.map((model) => (
+              <datalist id="ai-models">
+                {provider.models.map((model) => (
                   <option key={model} value={model} />
                 ))}
               </datalist>
               <p className="mt-1 text-[11px] leading-relaxed text-muted">
-                По умолчанию — google/gemma-4-31b-it:free. ID бесплатных моделей меняются, а
-                «Provider returned error» или пустой ответ означают лимит провайдера: подождите
-                или выберите другую модель.
+                {provider.note ?? `По умолчанию — ${provider.defaultModel}.`}
               </p>
             </label>
 
@@ -439,8 +514,9 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
 
             <p className="mt-3 flex items-start gap-2 rounded-xl border border-line bg-paper px-3 py-2 text-[11px] leading-relaxed text-muted">
               <WarningIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-danger" />
-              Запросы идут напрямую в OpenRouter. Тема курса и структура отправляются третьей
-              стороне. Не отправляйте личные заметки и прогресс.
+              {provider.id === 'custom'
+                ? 'Запросы идут напрямую на ваш сервер. Тема курса и структура покидают браузер.'
+                : `Запросы идут напрямую в ${provider.label}. Тема курса и структура отправляются третьей стороне. Не отправляйте личные заметки и прогресс.`}
             </p>
           </section>
 
@@ -503,7 +579,9 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
             <button
               type="button"
               onClick={() => void handleSkeleton()}
-              disabled={isBusy || !topic.trim() || !settings.apiKey.trim()}
+              disabled={
+                isBusy || !topic.trim() || (provider.requiresKey && !settings.apiKey.trim())
+              }
               className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-accent px-5 py-2.5 text-sm font-medium text-on-accent transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
             >
               {busy === 'skeleton' ? (

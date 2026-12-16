@@ -1,7 +1,14 @@
 import type { StorageLike } from './store';
-import { DEFAULT_OPENROUTER_MODEL } from './openrouter';
+import {
+  DEFAULT_CUSTOM_BASE_URL,
+  DEFAULT_PROVIDER_ID,
+  getAiProvider,
+  isAiProviderId,
+  type AiProviderId,
+} from './aiProviders';
 
-const SETTINGS_KEY = 'coursewright/openrouter/v1';
+const SETTINGS_KEY = 'coursewright/ai/v1';
+const LEGACY_SETTINGS_KEY = 'coursewright/openrouter/v1';
 
 const RETIRED_MODELS = new Set(['google/gemini-2.0-flash-exp:free']);
 
@@ -10,17 +17,52 @@ const RETIRED_MODELS = new Set(['google/gemini-2.0-flash-exp:free']);
 let sessionSettings: AiSettings | null = null;
 
 export interface AiSettings {
+  provider: AiProviderId;
+  /** Адрес своего OpenAI-совместимого сервера; у готовых провайдеров не используется. */
+  baseUrl: string;
   apiKey: string;
   model: string;
   remember: boolean;
 }
 
 export function defaultAiSettings(): AiSettings {
+  const provider = getAiProvider(DEFAULT_PROVIDER_ID);
   return {
+    provider: provider.id,
+    baseUrl: DEFAULT_CUSTOM_BASE_URL,
     apiKey: '',
-    model: DEFAULT_OPENROUTER_MODEL,
+    model: provider.defaultModel,
     remember: false,
   };
+}
+
+function normalize(source: Record<string, unknown>): AiSettings {
+  const defaults = defaultAiSettings();
+  const provider = isAiProviderId(source.provider) ? source.provider : defaults.provider;
+  const preset = getAiProvider(provider);
+  const storedModel = typeof source.model === 'string' ? source.model.trim() : '';
+  const storedBaseUrl = typeof source.baseUrl === 'string' ? source.baseUrl.trim() : '';
+
+  return {
+    provider,
+    baseUrl: storedBaseUrl || defaults.baseUrl,
+    apiKey: typeof source.apiKey === 'string' ? source.apiKey : '',
+    model:
+      !storedModel || (provider === 'openrouter' && RETIRED_MODELS.has(storedModel))
+        ? preset.defaultModel
+        : storedModel,
+    remember: source.remember === true,
+  };
+}
+
+function parseStored(raw: string): AiSettings | null {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== 'object' || parsed === null) return null;
+    return normalize(parsed as Record<string, unknown>);
+  } catch {
+    return null;
+  }
 }
 
 export function loadAiSettings(storage?: StorageLike): AiSettings {
@@ -28,29 +70,24 @@ export function loadAiSettings(storage?: StorageLike): AiSettings {
   const useSession = storage === undefined;
   if (!target) return sessionSettings ? { ...sessionSettings } : defaultAiSettings();
 
+  let settings: AiSettings | null = null;
   try {
-    const raw = target.getItem(SETTINGS_KEY);
-    if (!raw) {
-      return useSession && sessionSettings ? { ...sessionSettings } : defaultAiSettings();
-    }
-    const parsed: unknown = JSON.parse(raw);
-    if (typeof parsed !== 'object' || parsed === null) {
-      return useSession && sessionSettings ? { ...sessionSettings } : defaultAiSettings();
-    }
-
-    const source = parsed as Record<string, unknown>;
-    const storedModel =
-      typeof source.model === 'string' && source.model.trim()
-        ? source.model
-        : DEFAULT_OPENROUTER_MODEL;
-    return {
-      apiKey: typeof source.apiKey === 'string' ? source.apiKey : '',
-      model: RETIRED_MODELS.has(storedModel) ? DEFAULT_OPENROUTER_MODEL : storedModel,
-      remember: source.remember === true,
-    };
+    const raw = target.getItem(SETTINGS_KEY) ?? target.getItem(LEGACY_SETTINGS_KEY);
+    if (raw) settings = parseStored(raw);
   } catch {
-    return useSession && sessionSettings ? { ...sessionSettings } : defaultAiSettings();
+    settings = null;
   }
+
+  if (!settings) return useSession && sessionSettings ? { ...sessionSettings } : defaultAiSettings();
+
+  // В localStorage без согласия ключа нет, но в памяти вкладки он ещё жив.
+  if (useSession && sessionSettings && !settings.apiKey) {
+    if (sessionSettings.provider === settings.provider) {
+      settings = { ...settings, apiKey: sessionSettings.apiKey };
+    }
+  }
+
+  return settings;
 }
 
 export function saveAiSettings(settings: AiSettings, storage?: StorageLike): void {
@@ -59,19 +96,25 @@ export function saveAiSettings(settings: AiSettings, storage?: StorageLike): voi
   if (!target) return;
 
   try {
-    if (!settings.remember || !settings.apiKey.trim()) {
-      target.removeItem(SETTINGS_KEY);
-      return;
-    }
+    // Провайдер, модель и адрес сервера — не секреты, их полезно помнить всегда.
+    // Ключ попадает в localStorage только при явном согласии.
     target.setItem(
       SETTINGS_KEY,
       JSON.stringify({
-        apiKey: settings.apiKey,
+        provider: settings.provider,
+        baseUrl: settings.baseUrl,
         model: settings.model,
-        remember: true,
+        remember: settings.remember,
+        ...(settings.remember && settings.apiKey.trim() ? { apiKey: settings.apiKey } : {}),
       }),
     );
+    target.removeItem(LEGACY_SETTINGS_KEY);
   } catch {
     // Настройки не критичны: приложение продолжает работать без сохранения ключа.
   }
+}
+
+/** Модель для запроса: пустое поле заменяется моделью провайдера по умолчанию. */
+export function resolvedModel(settings: AiSettings): string {
+  return settings.model.trim() || getAiProvider(settings.provider).defaultModel;
 }

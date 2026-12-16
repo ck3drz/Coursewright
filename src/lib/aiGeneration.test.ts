@@ -1,12 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { demoBlueprint } from '../data/demo';
-import { OpenRouterError, type ChatFn, type ChatMessage } from './openrouter';
+import { AiApiError, type ChatFn, type ChatMessage } from './aiApi';
 import {
   AiGenerationError,
   applyLessonPatchToBlueprint,
   flattenBlueprintLessons,
   generateLesson,
   generateSkeleton,
+  retryReason,
 } from './aiGeneration';
 
 function chatWith(responses: string[]): ChatFn {
@@ -58,7 +59,7 @@ describe('generateSkeleton', () => {
     const delays: number[] = [];
     const chat: ChatFn = async () => {
       calls += 1;
-      if (calls === 1) throw new OpenRouterError(429, 'Provider returned error', 0);
+      if (calls === 1) throw new AiApiError(429, 'Provider returned error', 0);
       return { content: JSON.stringify(demoBlueprint) };
     };
 
@@ -78,7 +79,7 @@ describe('generateSkeleton', () => {
     const chat: ChatFn = async () => {
       calls += 1;
       if (calls === 1) {
-        throw new OpenRouterError(200, 'Модель вернула пустой ответ.', null, { retryable: true });
+        throw new AiApiError(200, 'Модель вернула пустой ответ.', null, { retryable: true });
       }
       return { content: JSON.stringify(demoBlueprint) };
     };
@@ -218,5 +219,11 @@ describe('blueprint helpers', () => {
 
     expect(error.issues).toHaveLength(1);
     expect(error.raw).toBe('raw');
+  });
+
+  it('retryReason объясняет, почему запрос повторяется', () => {
+    expect(retryReason(new AiApiError(429, 'rate limit'))).toContain('ограничил');
+    expect(retryReason(new AiApiError(200, 'empty'))).toContain('пустой');
+    expect(retryReason(new AiApiError(503, 'down'))).toContain('ошибкой');
   });
 });

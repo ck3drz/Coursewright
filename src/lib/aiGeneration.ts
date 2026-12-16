@@ -1,5 +1,5 @@
 import type { CourseBlueprint, Lesson } from '../types';
-import { OpenRouterError, type ChatFn, type ChatMessage } from './openrouter';
+import { AiApiError, type ChatFn, type ChatMessage } from './aiApi';
 import type { LessonPatch } from './lessonMaterial';
 import { buildLessonPrompt, parseLessonMaterial } from './lessonMaterial';
 import { buildSkeletonPrompt, type SkeletonPromptInput } from './prompt';
@@ -9,7 +9,7 @@ export interface AiGenerationOptions {
   model: string;
   signal?: AbortSignal;
   maxAttempts?: number;
-  onRetry?: (info: { delayMs: number; error: OpenRouterError }) => void;
+  onRetry?: (info: { delayMs: number; error: AiApiError }) => void;
 }
 
 export interface SkeletonGenerationResult {
@@ -43,19 +43,27 @@ export class AiGenerationError extends Error {
   }
 }
 
-function openRouterHint(error: OpenRouterError): string {
+function aiErrorHint(error: AiApiError): string {
   const provider = error.provider ? ` (${error.provider})` : '';
-  if (error.status === 401) return 'Ключ не принят. Проверьте его в OpenRouter.';
-  if (error.status === 402) return 'На аккаунте OpenRouter закончились средства.';
+  if (error.status === 401) return 'Ключ не принят. Проверьте его в настройках провайдера.';
+  if (error.status === 402) return 'На счёте провайдера закончились средства.';
+  if (error.status === 403) return 'Провайдер запретил запрос. Проверьте ключ и доступ к модели.';
   if (error.status === 429) {
     const wait = error.retryAfter
       ? `Повторите примерно через ${error.retryAfter} с.`
       : 'Подождите 1–5 минут.';
-    return `Лимит запросов${provider}. ${wait} Можно выбрать другую бесплатную модель.`;
+    return `Лимит запросов${provider}. ${wait} Можно выбрать другую модель или провайдера.`;
   }
-  if (error.status === 404) return 'Модель не найдена. Проверьте её ID в каталоге OpenRouter.';
+  if (error.status === 404) return 'Модель не найдена. Проверьте её ID в кабинете провайдера.';
   if (error.status === 0 || error.status === 200) return '';
-  return `OpenRouter вернул ошибку ${error.status}${provider}.`;
+  return `${error.providerLabel} вернул ошибку ${error.status}${provider}.`;
+}
+
+/** Короткое объяснение, почему запрос повторяется автоматически. */
+export function retryReason(error: AiApiError): string {
+  if (error.status === 429) return 'Провайдер ограничил запросы.';
+  if (error.status === 200) return 'Модель вернула пустой ответ.';
+  return 'Провайдер ответил ошибкой.';
 }
 
 export function describeAiError(error: unknown): {
@@ -65,9 +73,9 @@ export function describeAiError(error: unknown): {
   if (error instanceof AiGenerationError) {
     return { message: error.message, issues: error.issues };
   }
-  if (error instanceof OpenRouterError) {
+  if (error instanceof AiApiError) {
     const detail = error.status === 429 ? '' : error.message;
-    return { message: `${openRouterHint(error)} ${detail}`.trim(), issues: [] };
+    return { message: `${aiErrorHint(error)} ${detail}`.trim(), issues: [] };
   }
   if (error instanceof Error && error.name === 'AbortError') {
     return { message: 'Генерация остановлена.', issues: [] };
@@ -136,7 +144,7 @@ async function chatWithRetry(
       return await chat(request);
     } catch (error) {
       const retryable =
-        error instanceof OpenRouterError &&
+        error instanceof AiApiError &&
         (error.status === 429 || error.status >= 500 || error.retryable);
       if (retried || !retryable) throw error;
 
