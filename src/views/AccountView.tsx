@@ -125,7 +125,7 @@ export function AccountView({
               {syncStatus === 'syncing' ? 'Синхронизируем…' : 'Синхронизировать сейчас'}
             </button>
             <p className="mt-3 text-xs leading-relaxed text-muted">
-              Ключ OpenRouter не синхронизируется никогда: на новом устройстве его нужно ввести
+              Ключ AI-провайдера не синхронизируется никогда: на новом устройстве его нужно ввести
               заново. Это следствие режима BYOK.
             </p>
           </section>

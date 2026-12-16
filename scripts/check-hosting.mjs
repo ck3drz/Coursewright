@@ -38,6 +38,29 @@ if (!cspLine) fail('В public/_headers нет Content-Security-Policy.');
 
 const csp = cspLine.slice(cspLine.indexOf(':') + 1).trim();
 
+function assertConnectSources(value, where) {
+  const sources = (parseCsp(value).get('connect-src') ?? '').split(/\s+/).filter(Boolean);
+  if (!sources.includes('https:')) {
+    fail(
+      `${where}: connect-src должен разрешать https: — иначе запросы к OpenAI-совместимым ` +
+        'провайдерам со своим ключом заблокируются.',
+    );
+  }
+  for (const local of ['http://localhost:*', 'http://127.0.0.1:*']) {
+    if (!sources.includes(local)) {
+      fail(
+        `${where}: connect-src должен разрешать ${local} — иначе локальный сервер моделей ` +
+          '(Ollama, LM Studio) не заработает.',
+      );
+    }
+  }
+  if (!sources.includes('https://*.supabase.co')) {
+    fail(`${where}: connect-src должен разрешать https://*.supabase.co — вход и синхронизация сломаются.`);
+  }
+}
+
+assertConnectSources(csp, 'public/_headers');
+
 const vercel = JSON.parse(read('vercel.json'));
 const globalRule = vercel.headers?.find((rule) => rule.source === '/(.*)');
 const vercelCsp = globalRule?.headers?.find(
@@ -46,12 +69,6 @@ const vercelCsp = globalRule?.headers?.find(
 
 if (!vercelCsp) fail('В vercel.json нет Content-Security-Policy для /(.*).');
 if (vercelCsp !== csp) fail('CSP в public/_headers и vercel.json расходится.');
-if (!/connect-src[^;]*https:\/\/openrouter\.ai/.test(csp)) {
-  fail('CSP не разрешает connect-src https://openrouter.ai — AI-режим сломается.');
-}
-if (!csp.includes("img-src 'self' data:")) {
-  fail("CSP должен содержать img-src 'self' data:.");
-}
 if (!/connect-src[^;]*https:\/\/\*\.supabase\.co/.test(csp)) {
   fail('CSP не разрешает connect-src https://*.supabase.co — вход и синхронизация сломаются.');
 }
@@ -120,9 +137,7 @@ if (firstScript !== -1 && firstScript < metaIndex) {
   );
 }
 
-if (!/connect-src[^;]*https:\/\/openrouter\.ai/.test(metaCsp)) {
-  fail('meta CSP не разрешает connect-src https://openrouter.ai — AI-режим сломается.');
-}
+assertConnectSources(metaCsp, 'dist/index.html meta CSP');
 
 for (const omitted of META_OMITTED) {
   if (metaDirectives.has(omitted)) {

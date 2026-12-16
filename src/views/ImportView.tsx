@@ -44,13 +44,14 @@ export function ImportView({ onImport }: { onImport: (course: CourseBlueprint) =
                 <p className="text-[10px] text-accent">
                   Новый эксперимент
                 </p>
-                <h2 className="mt-1 font-display text-xl">Сгенерировать через OpenRouter</h2>
+                <h2 className="mt-1 font-display text-xl">Сгенерировать с помощью AI</h2>
               </div>
               <SparkIcon className="h-5 w-5 shrink-0 text-accent" />
             </div>
             <p className="mt-2 text-xs leading-relaxed text-muted">
-              Свой ключ OpenRouter, каркас и материалы уроков по одному запросу. Это сетевой режим:
-              тема и структура курса уходят в OpenRouter, а ключ хранится только в браузере.
+              Свой ключ OpenRouter, OpenAI, Gemini, Anthropic или другого OpenAI-совместимого
+              сервиса: каркас и материалы уроков по одному запросу. Это сетевой режим: тема и
+              структура курса уходят выбранному провайдеру, а ключ хранится только в браузере.
             </p>
             <a
               href="#/ai"

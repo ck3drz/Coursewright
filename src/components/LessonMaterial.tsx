@@ -4,14 +4,20 @@ import type { CourseBlueprint } from '../types';
 import type { ValidationIssue } from '../lib/validate';
 import { buildLessonPrompt, parseLessonMaterial, type LessonPatch } from '../lib/lessonMaterial';
 import { lessonQualityNotes } from '../lib/courseQuality';
-import { describeAiError, generateLesson } from '../lib/aiGeneration';
-import { loadAiSettings, saveAiSettings, type AiSettings } from '../lib/aiSettings';
+import { describeAiError, generateLesson, retryReason } from '../lib/aiGeneration';
 import {
-  DEFAULT_OPENROUTER_MODEL,
-  FREE_MODEL_SUGGESTIONS,
-  openRouterChat,
-  type ChatFn,
-} from '../lib/openrouter';
+  loadAiSettings,
+  resolvedModel,
+  saveAiSettings,
+  type AiSettings,
+} from '../lib/aiSettings';
+import {
+  AI_PROVIDERS,
+  chatEndpoint,
+  getAiProvider,
+  type AiProviderId,
+} from '../lib/aiProviders';
+import { chatCompletion, type ChatFn } from '../lib/aiApi';
 import { CopyButton } from './CopyButton';
 import { CheckIcon, CloseIcon, PencilIcon, PlusIcon, SparkIcon } from './Icons';
 
@@ -55,6 +61,9 @@ export function LessonMaterial({
   useEffect(() => () => abortRef.current?.abort(), []);
 
   const prompt = buildLessonPrompt(course, moduleIndex, lessonIndex);
+  const provider = getAiProvider(aiSettings.provider);
+  const activeModel = resolvedModel(aiSettings);
+  const aiReady = !provider.requiresKey || Boolean(aiSettings.apiKey.trim());
 
   function qualityWarnings(patch: LessonPatch, base: string[]): string[] {
     const lesson = course.modules[moduleIndex]?.lessons[lessonIndex];
@@ -93,12 +102,40 @@ export function LessonMaterial({
     saveAiSettings(next);
   }
 
+  function handleProviderChange(providerId: AiProviderId) {
+    if (aiBusy) return;
+    const preset = getAiProvider(providerId);
+    // Ключи разных сервисов несовместимы, поэтому при смене провайдера его нужно ввести заново.
+    const next: AiSettings = {
+      ...aiSettings,
+      provider: providerId,
+      model: preset.defaultModel,
+      apiKey: '',
+    };
+    setAiSettings(next);
+    saveAiSettings(next);
+  }
+
   async function generateWithByok() {
     if (aiBusy) return;
 
-    if (!aiSettings.apiKey.trim()) {
+    if (provider.requiresKey && !aiSettings.apiKey.trim()) {
       setShowAiSettings(true);
-      setAiError('Введите API-ключ OpenRouter — он нужен для запроса и хранится только в браузере.');
+      setAiError(
+        `Введите API-ключ ${provider.label} — он нужен для запроса и хранится только в браузере.`,
+      );
+      return;
+    }
+    if (!chatEndpoint(aiSettings.provider, aiSettings.baseUrl)) {
+      setShowAiSettings(true);
+      setAiError(
+        'Укажите адрес сервера с OpenAI-совместимым API, например http://localhost:11434/v1.',
+      );
+      return;
+    }
+    if (!activeModel) {
+      setShowAiSettings(true);
+      setAiError('Укажите ID модели.');
       return;
     }
 
@@ -106,23 +143,20 @@ export function LessonMaterial({
     setAiBusy(true);
     setAiError('');
     setAiIssues([]);
-    setAiNotice('Запрос ушёл в OpenRouter…');
+    setAiNotice(`Запрос ушёл в ${provider.label}…`);
     setIssues(null);
 
     const controller = new AbortController();
     abortRef.current = controller;
-    const chat: ChatFn = (options) => openRouterChat(aiSettings.apiKey, options);
+    const chat: ChatFn = (options) => chatCompletion(aiSettings, options);
 
     try {
       const result = await generateLesson(chat, course, moduleIndex, lessonIndex, {
-        model: aiSettings.model.trim() || DEFAULT_OPENROUTER_MODEL,
+        model: activeModel,
         signal: controller.signal,
         onRetry: ({ delayMs, error }) => {
           const seconds = Math.ceil(delayMs / 1000);
-          const reason =
-            error.status === 200
-              ? 'Модель вернула пустой ответ.'
-              : 'Модель ограничила запросы.';
+          const reason = retryReason(error);
           setAiNotice(
             seconds > 0 ? `${reason} Повторяю через ${seconds} с…` : `${reason} Повторяю…`,
           );
@@ -212,8 +246,8 @@ export function LessonMaterial({
               Собрать с помощью BYOK
             </p>
             <p className="mt-1 max-w-lg text-[11px] leading-relaxed text-muted">
-              Coursewright отправит в OpenRouter план курса и этот урок, а ответ сразу вставит в
-              материал. Ключ остаётся в браузере.
+              Coursewright отправит в {provider.label} план курса и этот урок, а ответ сразу
+              вставит в материал. Ключ остаётся в браузере.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -224,11 +258,7 @@ export function LessonMaterial({
               className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-medium text-on-accent transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
             >
               <SparkIcon className="h-3.5 w-3.5" />
-              {aiBusy
-                ? 'Собираю…'
-                : aiSettings.apiKey.trim()
-                  ? 'Собрать урок'
-                  : 'Подключить ключ'}
+              {aiBusy ? 'Собираю…' : aiReady ? 'Собрать урок' : 'Подключить ключ'}
             </button>
             <button
               type="button"
@@ -244,7 +274,7 @@ export function LessonMaterial({
         {aiBusy && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-paper/60 px-3 py-2">
             <p className="text-[11px] leading-relaxed text-muted">
-              {aiNotice || 'Запрос ушёл в OpenRouter…'}
+              {aiNotice || `Запрос ушёл в ${provider.label}…`}
             </p>
             <button
               type="button"
@@ -259,10 +289,53 @@ export function LessonMaterial({
 
         {showAiSettings && (
           <div className="mt-3 space-y-3 border-t border-line pt-3">
+            <label className="block">
+              <span className="text-[10px] text-muted">Провайдер</span>
+              <select
+                value={aiSettings.provider}
+                onChange={(event) =>
+                  handleProviderChange(event.target.value as AiProviderId)
+                }
+                disabled={aiBusy}
+                className="mt-1 w-full rounded-xl border border-line bg-paper/60 px-3 py-2 text-xs text-ink focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:opacity-60"
+              >
+                {AI_PROVIDERS.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            {aiSettings.provider === 'custom' && (
+              <label className="block">
+                <span className="text-[10px] text-muted">Адрес сервера</span>
+                <input
+                  type="url"
+                  value={aiSettings.baseUrl}
+                  onChange={(event) =>
+                    setAiSettings((prev) => ({ ...prev, baseUrl: event.target.value }))
+                  }
+                  onBlur={(event) =>
+                    saveAiSettings({ ...aiSettings, baseUrl: event.currentTarget.value })
+                  }
+                  placeholder="http://localhost:11434/v1"
+                  autoComplete="off"
+                  spellCheck={false}
+                  disabled={aiBusy}
+                  className="mt-1 w-full rounded-xl bg-[#111111] px-3 py-2 font-mono text-[11px] text-[#f2f2f2] placeholder:text-[#f2f2f2]/40 focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:opacity-60"
+                />
+                <span className="mt-1 block text-[10px] leading-relaxed text-muted">
+                  Адрес до /v1 — клиент сам добавит /chat/completions.
+                </span>
+              </label>
+            )}
+
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block">
                 <span className="text-[10px] text-muted">
-                  API-ключ OpenRouter
+                  API-ключ {provider.label}
+                  {provider.requiresKey ? '' : ' (если нужен)'}
                 </span>
                 <input
                   type="password"
@@ -273,7 +346,7 @@ export function LessonMaterial({
                   onBlur={(event) =>
                     saveAiSettings({ ...aiSettings, apiKey: event.currentTarget.value })
                   }
-                  placeholder="sk-or-v1-..."
+                  placeholder={provider.keyPlaceholder}
                   autoComplete="off"
                   disabled={aiBusy}
                   className="mt-1 w-full rounded-xl bg-[#111111] px-3 py-2 font-mono text-[11px] text-[#f2f2f2] placeholder:text-[#f2f2f2]/40 focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:opacity-60"
@@ -283,7 +356,7 @@ export function LessonMaterial({
                 <span className="text-[10px] text-muted">Модель</span>
                 <input
                   type="text"
-                  list="lesson-openrouter-models"
+                  list="lesson-ai-models"
                   value={aiSettings.model}
                   onChange={(event) =>
                     setAiSettings((prev) => ({ ...prev, model: event.target.value }))
@@ -291,11 +364,12 @@ export function LessonMaterial({
                   onBlur={(event) =>
                     saveAiSettings({ ...aiSettings, model: event.currentTarget.value })
                   }
+                  placeholder={provider.defaultModel || 'ID модели'}
                   disabled={aiBusy}
                   className="mt-1 w-full rounded-xl bg-[#111111] px-3 py-2 font-mono text-[11px] text-[#f2f2f2] placeholder:text-[#f2f2f2]/40 focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:opacity-60"
                 />
-                <datalist id="lesson-openrouter-models">
-                  {FREE_MODEL_SUGGESTIONS.map((model) => (
+                <datalist id="lesson-ai-models">
+                  {provider.models.map((model) => (
                     <option key={model} value={model} />
                   ))}
                 </datalist>
@@ -314,15 +388,20 @@ export function LessonMaterial({
             </label>
 
             <p className="text-[11px] leading-relaxed text-muted">
-              Актуальные бесплатные модели — в{' '}
-              <a
-                href="https://openrouter.ai/models?max_price=0"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-medium text-accent hover:underline"
-              >
-                каталоге OpenRouter
-              </a>
+              {provider.note ?? `По умолчанию — ${provider.defaultModel}.`}
+              {provider.keysUrl && (
+                <>
+                  {' '}
+                  <a
+                    href={provider.keysUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium text-accent hover:underline"
+                  >
+                    Ключ {provider.label}
+                  </a>
+                </>
+              )}
               . Общий режим генерации — на странице{' '}
               <a href="#/ai" className="font-medium text-accent hover:underline">
                 AI-режим

@@ -199,7 +199,7 @@ export function LoginView({ user, configured }: { user: AuthUser | null; configu
             )}
 
             <p className="mt-4 text-xs leading-relaxed text-muted">
-              Ключ OpenRouter остаётся отдельно и в аккаунт не попадает.
+              Ключ AI-провайдера остаётся отдельно и в аккаунт не попадает.
             </p>
           </section>
         )}
@@ -219,7 +219,7 @@ export function LoginView({ user, configured }: { user: AuthUser | null; configu
             <h2 className="font-display text-lg">Приватность</h2>
             <p className="mt-2 text-xs leading-relaxed text-muted">
               Данные аккаунта хранятся в Supabase и защищены RLS. Гостевая библиотека остаётся на
-              устройстве; ключ OpenRouter не синхронизируется.
+              устройстве; ключ AI-провайдера не синхронизируется.
             </p>
           </section>
         </aside>
