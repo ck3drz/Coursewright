@@ -273,6 +273,25 @@ export function generateLesson(
         ],
       };
     }
+    if (expectedType === 'quiz' && result.value.quiz) {
+      const { questions } = result.value.quiz;
+      if (questions.length < 3 || questions.length > 5) {
+        return {
+          ok: false,
+          issues: [{ path: 'quiz.questions', message: 'В тесте должно быть 3–5 вопросов.' }],
+        };
+      }
+      const unexplainedIndex = questions.findIndex((question) => !question.explanation?.trim());
+      if (unexplainedIndex !== -1) {
+        return {
+          ok: false,
+          issues: [{
+            path: `quiz.questions[${unexplainedIndex}].explanation`,
+            message: 'Добавь короткое объяснение, почему правильный ответ верен.',
+          }],
+        };
+      }
+    }
     return result;
   };
 

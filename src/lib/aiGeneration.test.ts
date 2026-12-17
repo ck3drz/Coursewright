@@ -190,6 +190,34 @@ describe('generateLesson', () => {
 
     expect(chat).toHaveBeenCalledTimes(2);
   });
+
+  it('исправляет quiz с недостаточным числом вопросов', async () => {
+    const validQuestion = (n: number) => ({
+      prompt: `Вопрос ${n}?`, options: ['A', 'B', 'C'], correct: 0, explanation: 'Потому что A верен.',
+    });
+    const chat = chatWith([
+      JSON.stringify({ content: '## Тест', quiz: { questions: [validQuestion(1)] } }),
+      JSON.stringify({ content: '## Тест', quiz: { questions: [1, 2, 3].map(validQuestion) } }),
+    ]);
+
+    const result = await generateLesson(chat, demoBlueprint, 1, 3, { model: 'test/model' });
+    expect(result.attempts).toBe(2);
+    expect(result.patch.quiz?.questions).toHaveLength(3);
+  });
+
+  it('исправляет quiz без объяснения правильного ответа', async () => {
+    const questions = [1, 2, 3].map((n) => ({
+      prompt: `Вопрос ${n}?`, options: ['A', 'B', 'C'], correct: 0, explanation: 'Объяснение ответа.',
+    }));
+    const chat = chatWith([
+      JSON.stringify({ content: '## Тест', quiz: { questions: questions.map((q, i) => i ? q : { ...q, explanation: undefined }) } }),
+      JSON.stringify({ content: '## Тест', quiz: { questions } }),
+    ]);
+
+    const result = await generateLesson(chat, demoBlueprint, 1, 3, { model: 'test/model' });
+    expect(result.attempts).toBe(2);
+    expect(result.patch.quiz?.questions.every((q) => q.explanation)).toBe(true);
+  });
 });
 
 describe('blueprint helpers', () => {
