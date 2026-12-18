@@ -6,6 +6,7 @@ import {
   forgetAiKey,
   loadAiSettings,
   resolvedModel,
+  saveAiSession,
   saveAiSettings,
 } from './aiSettings';
 
@@ -58,6 +59,21 @@ describe('aiSettings', () => {
     saveAiSettings({ ...defaultAiSettings(), apiKey: 'session-key', remember: false });
 
     expect(loadAiSettings().apiKey).toBe('session-key');
+  });
+
+  it('держит набранный ключ в памяти вкладки без запоминания', () => {
+    saveAiSession({
+      ...defaultAiSettings(),
+      provider: 'openai',
+      apiKey: 'typed-key',
+      remember: false,
+    });
+
+    expect(loadAiSettings()).toMatchObject({
+      provider: 'openai',
+      apiKey: 'typed-key',
+      remember: false,
+    });
   });
 
   it('сохраняет и загружает ключ при включённом запоминании', () => {

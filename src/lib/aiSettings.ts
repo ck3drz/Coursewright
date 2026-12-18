@@ -114,6 +114,11 @@ export function saveAiSettings(settings: AiSettings, storage?: StorageLike): voi
   }
 }
 
+/** Запоминает настройки в памяти вкладки, не записывая ключ в localStorage. */
+export function saveAiSession(settings: AiSettings): void {
+  sessionSettings = { ...settings };
+}
+
 /** Забывает ключ и в памяти вкладки, и в localStorage, сохраняя провайдера, модель и адрес. */
 export function forgetAiKey(storage?: StorageLike): void {
   if (sessionSettings) sessionSettings = { ...sessionSettings, apiKey: '' };
