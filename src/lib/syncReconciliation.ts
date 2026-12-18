@@ -493,10 +493,10 @@ export function reconcileAppState(
     }
   }
 
-  return { state: fromEntities(merged), conflicts };
+  return { state: fromEntities(merged, localState), conflicts };
 }
 
-function fromEntities(entities: Map<string, SyncEntity>): AppState {
+function fromEntities(entities: Map<string, SyncEntity>, localState: AppState): AppState {
   const courses: Course[] = [];
   const progress: Record<string, CourseProgress> = {};
   const schedule: Record<string, string> = {};
@@ -534,6 +534,17 @@ function fromEntities(entities: Map<string, SyncEntity>): AppState {
     } else {
       schedule[`${entity.courseId}::${entity.lessonKey}`] = entity.value;
     }
+  }
+
+  // lastOpenedAt — метка устройства, она не синхронизируется, но нужна сортировке
+  // курсов на этом устройстве, поэтому после слияния возвращаем её из локального состояния.
+  for (const course of courses) {
+    const lastOpenedAt = localState.progress[course.id]?.lastOpenedAt;
+    if (typeof lastOpenedAt !== 'number') continue;
+    progress[course.id] = {
+      ...(progress[course.id] ?? emptyProgress()),
+      lastOpenedAt,
+    };
   }
 
   return { courses, progress, schedule };

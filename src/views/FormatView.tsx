@@ -43,7 +43,7 @@ const ROOT_FIELDS = [
   { name: 'goal', type: 'string', required: false, note: 'Результат: что человек будет уметь после курса.' },
   { name: 'audience', type: 'string', required: false, note: 'Для кого курс: уровень, роль, контекст.' },
   { name: 'duration', type: 'string', required: false, note: 'Срок и нагрузка в свободной форме.' },
-  { name: 'modules', type: 'array', required: true, note: 'От 1 до 50 модулей, у каждого — хотя бы один урок.' },
+  { name: 'modules', type: 'array', required: true, note: 'От 1 до 50 модулей, у каждого — хотя бы один урок. Всего до 300 уроков и 1 000 000 символов содержания.' },
 ];
 
 const LESSON_FIELDS = [
@@ -52,7 +52,7 @@ const LESSON_FIELDS = [
   { name: 'estimated_minutes', type: 'integer', required: true, note: 'Целое число минут, от 1 до 600.' },
   { name: 'content', type: 'string', required: false, note: 'Самодостаточный Markdown-конспект на 1500–3500 символов: объяснение, примеры, ошибки. Формулы — в LaTeX: \\(...\\) или $...$, блочные \\[...\\] или $$...$$.' },
   { name: 'quiz', type: 'object', required: false, note: 'Тест: pass_score и questions[{ prompt, options, correct, explanation }].' },
-  { name: 'resources', type: 'array', required: false, note: 'До 20 ссылок вида { title, url }. Только http(s).' },
+  { name: 'resources', type: 'array', required: false, note: 'До 20 ссылок вида { title, url }. Только http(s), адрес до 2048 символов.' },
 ];
 
 export function FormatView() {

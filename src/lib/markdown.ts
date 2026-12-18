@@ -25,21 +25,30 @@ function renderKatex(source: string, displayMode: boolean): string {
 // кавычках и перед «;» рендерятся. Готовый marked-katex-extension требовал пробел перед $
 // и знак препинания после, из-за чего «($x$)» и «$x$;» не работали, а «$5, ... $x$»
 // склеивалось в одну красную ошибку KaTeX.
-const INLINE_DOLLAR = /^\$(?!\$)(?!\s)((?:\\[\s\S]|[^\\\n$])*?(?:\\[\s\S]|[^\\\n$\s]))\$(?!\d)/;
-const INLINE_DOUBLE_DOLLAR = /^\$\$(?!\$)((?:\\[\s\S]|[^\\\n])+?)\$\$(?!\$)/;
+const INLINE_DOLLAR = /\$(?!\$)(?!\s)((?:\\[\s\S]|[^\\\n$])*?(?:\\[\s\S]|[^\\\n$\s]))\$(?!\d)/y;
+const INLINE_DOUBLE_DOLLAR = /\$\$(?!\$)((?:\\[\s\S]|[^\\\n])+?)\$\$(?!\$)/y;
 const BLOCK_DOUBLE_DOLLAR = /^\$\$\n((?:\\[\s\S]|[^\\])+?)\n\$\$(?:\n+|$)/;
+
+function matchAt(pattern: RegExp, src: string, index: number): RegExpExecArray | null {
+  pattern.lastIndex = index;
+  return pattern.exec(src);
+}
+
+function matchStart(pattern: RegExp, src: string): RegExpExecArray | null {
+  pattern.lastIndex = 0;
+  return pattern.exec(src);
+}
 
 function findDollarMath(src: string): number | undefined {
   let index = src.indexOf('$');
   while (index !== -1) {
     if (src[index - 1] !== '\\') {
-      const rest = src.slice(index);
-      if (rest.startsWith('$$')) {
-        if (INLINE_DOUBLE_DOLLAR.test(rest)) return index;
+      if (src.startsWith('$$', index)) {
+        if (matchAt(INLINE_DOUBLE_DOLLAR, src, index)) return index;
         index = src.indexOf('$', index + 2);
         continue;
       }
-      if (INLINE_DOLLAR.test(rest)) return index;
+      if (matchAt(INLINE_DOLLAR, src, index)) return index;
     }
     index = src.indexOf('$', index + 1);
   }
@@ -52,8 +61,9 @@ marked.use({
       name: 'dollarKatexBlock',
       level: 'block',
       start(src) {
-        const index = src.indexOf('$$');
-        return index === -1 ? undefined : index;
+        const open = src.indexOf('$$\n');
+        if (open === -1) return undefined;
+        return src.indexOf('\n$$', open + 3) === -1 ? undefined : open;
       },
       tokenizer(src) {
         const match = BLOCK_DOUBLE_DOLLAR.exec(src);
@@ -74,7 +84,7 @@ marked.use({
       level: 'inline',
       start: findDollarMath,
       tokenizer(src) {
-        const display = INLINE_DOUBLE_DOLLAR.exec(src);
+        const display = matchStart(INLINE_DOUBLE_DOLLAR, src);
         if (display) {
           return {
             type: 'dollarKatexInline',
@@ -84,7 +94,7 @@ marked.use({
           };
         }
 
-        const inline = INLINE_DOLLAR.exec(src);
+        const inline = matchStart(INLINE_DOLLAR, src);
         if (inline) {
           return {
             type: 'dollarKatexInline',
@@ -138,8 +148,12 @@ marked.use({
       name: 'backslashKatexBlock',
       level: 'block',
       start(src) {
-        const index = src.indexOf('\\[');
-        return index === -1 ? undefined : index;
+        let index = src.indexOf('\\[');
+        while (index !== -1) {
+          if (src.indexOf('\\]', index + 2) !== -1) return index;
+          index = src.indexOf('\\[', index + 2);
+        }
+        return undefined;
       },
       tokenizer(src) {
         const match = /^\\\[((?:\\[\s\S]|[^\\])+?)\\\](?:\n+|$)/.exec(src);

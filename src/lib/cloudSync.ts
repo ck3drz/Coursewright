@@ -12,13 +12,13 @@ import { validateBlueprint } from './validate';
 
 type TableName = 'courses' | 'lesson_progress' | 'course_notes' | 'schedule';
 const SYNC_PAGE_SIZE = 500;
-type RawRow = Record<string, unknown> & {
+export type RawRow = Record<string, unknown> & {
   user_id: string;
   deleted_at: string | null;
   updated_at?: string;
 };
 
-interface CloudRows {
+export interface CloudRows {
   courses: RawRow[];
   progress: RawRow[];
   notes: RawRow[];
@@ -86,13 +86,37 @@ function normalizeBlocks(value: unknown): CustomBlock[] {
   });
 }
 
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const LESSON_KEY = /^\d+\.\d+$/;
+
+function isIsoDay(value: string): boolean {
+  if (!ISO_DAY.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
+function parseCloudDay(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const match = /^(\d{4}-\d{2}-\d{2})(?:$|T)/.exec(value);
+  return match && isIsoDay(match[1]) ? match[1] : null;
+}
+
 function normalizeTerm(value: unknown): CourseTerm | undefined {
   if (value === null || value === undefined) return undefined;
-  if (!isRecord(value) || typeof value.start !== 'string' || typeof value.deadline !== 'string') {
-    throw new Error('В облаке найден некорректный срок курса. Синхронизация остановлена.');
-  }
-  const iso = /^\d{4}-\d{2}-\d{2}$/;
-  if (!iso.test(value.start) || !iso.test(value.deadline) || value.start > value.deadline) {
+  if (
+    !isRecord(value) ||
+    typeof value.start !== 'string' ||
+    typeof value.deadline !== 'string' ||
+    !isIsoDay(value.start) ||
+    !isIsoDay(value.deadline) ||
+    value.start > value.deadline
+  ) {
     throw new Error('В облаке найден некорректный срок курса. Синхронизация остановлена.');
   }
   return { start: value.start, deadline: value.deadline };
@@ -188,11 +212,16 @@ function dateToNumber(value: unknown): number | undefined {
   return Number.isNaN(date) ? undefined : date;
 }
 
-function cloudRowsToState(rows: CloudRows): AppState {
+export function cloudRowsToState(rows: CloudRows): AppState {
   const activeCourses = rows.courses.filter((row) => row.deleted_at === null);
   const localCourseIdByCloudId = new Map<string, string>();
   for (const row of rows.courses) {
-    if (typeof row.id !== 'string' || typeof row.client_id !== 'string' || !row.client_id) {
+    if (
+      typeof row.id !== 'string' ||
+      !row.id ||
+      typeof row.client_id !== 'string' ||
+      !row.client_id
+    ) {
       throw new Error('В облаке найден курс без исходного ID. Синхронизация остановлена.');
     }
     localCourseIdByCloudId.set(row.id, row.client_id);
@@ -223,12 +252,40 @@ function cloudRowsToState(rows: CloudRows): AppState {
   });
   const progress: Record<string, CourseProgress> = {};
 
+  function resolveCourseId(row: RawRow): string | null {
+    if (typeof row.course_id !== 'string' || !row.course_id) {
+      throw new Error('В облачной записи отсутствует идентификатор курса. Синхронизация остановлена.');
+    }
+    const courseId = localCourseIdByCloudId.get(row.course_id);
+    if (courseId === undefined) {
+      throw new Error('В облаке найдены записи неизвестного курса. Синхронизация остановлена.');
+    }
+    return activeCourseIds.has(courseId) ? courseId : null;
+  }
+
+  function resolveLessonKey(row: RawRow): string {
+    if (typeof row.lesson_key !== 'string' || !LESSON_KEY.test(row.lesson_key)) {
+      throw new Error('В облаке найден некорректный ключ урока. Синхронизация остановлена.');
+    }
+    return row.lesson_key;
+  }
+
   for (const row of rows.progress) {
-    const courseId =
-      localCourseIdByCloudId.get(String(row.course_id)) ?? String(row.course_id);
-    if (!activeCourseIds.has(courseId) || row.deleted_at !== null) continue;
-    const lessonKey = String(row.lesson_key);
+    if (row.deleted_at !== null) continue;
+    const courseId = resolveCourseId(row);
+    if (!courseId) continue;
+    const lessonKey = resolveLessonKey(row);
+    if (typeof row.done !== 'boolean') {
+      throw new Error('В облаке найден повреждённый прогресс урока. Синхронизация остановлена.');
+    }
     const current = progress[courseId] ?? emptyProgress();
+    if (
+      row.note !== null &&
+      row.note !== undefined &&
+      typeof row.note !== 'string'
+    ) {
+      throw new Error('В облаке найдена повреждённая заметка к уроку. Синхронизация остановлена.');
+    }
     if (row.quiz !== null && row.quiz !== undefined && !isQuizResult(row.quiz)) {
       throw new Error('В облаке найден повреждённый результат теста. Синхронизация остановлена.');
     }
@@ -239,7 +296,7 @@ function cloudRowsToState(rows: CloudRows): AppState {
     }
     progress[courseId] = {
       ...current,
-      done: row.done === true ? { ...current.done, [lessonKey]: true } : current.done,
+      done: row.done ? { ...current.done, [lessonKey]: true } : current.done,
       ...(doneAt === undefined
         ? {}
         : { doneAt: { ...(current.doneAt ?? {}), [lessonKey]: doneAt } }),
@@ -251,9 +308,12 @@ function cloudRowsToState(rows: CloudRows): AppState {
   }
 
   for (const row of rows.notes) {
-    const courseId =
-      localCourseIdByCloudId.get(String(row.course_id)) ?? String(row.course_id);
-    if (!activeCourseIds.has(courseId) || row.deleted_at !== null) continue;
+    if (row.deleted_at !== null) continue;
+    const courseId = resolveCourseId(row);
+    if (!courseId) continue;
+    if (row.note !== null && row.note !== undefined && typeof row.note !== 'string') {
+      throw new Error('В облаке найдена повреждённая заметка к курсу. Синхронизация остановлена.');
+    }
     const current = progress[courseId] ?? emptyProgress();
     const term = normalizeTerm(row.term);
     progress[courseId] = {
@@ -266,12 +326,15 @@ function cloudRowsToState(rows: CloudRows): AppState {
 
   const schedule: Record<string, string> = {};
   for (const row of rows.schedule) {
-    const courseId =
-      localCourseIdByCloudId.get(String(row.course_id)) ?? String(row.course_id);
-    if (!activeCourseIds.has(courseId) || row.deleted_at !== null) continue;
-    if (typeof row.lesson_key === 'string' && typeof row.due_date === 'string') {
-      schedule[`${courseId}::${row.lesson_key}`] = row.due_date.slice(0, 10);
+    if (row.deleted_at !== null) continue;
+    const courseId = resolveCourseId(row);
+    if (!courseId) continue;
+    const lessonKey = resolveLessonKey(row);
+    const dueDate = parseCloudDay(row.due_date);
+    if (!dueDate) {
+      throw new Error('В облаке найдена некорректная дата расписания. Синхронизация остановлена.');
     }
+    schedule[`${courseId}::${lessonKey}`] = dueDate;
   }
 
   return { courses, progress, schedule };

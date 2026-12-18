@@ -107,4 +107,13 @@ describe('renderMarkdown: формулы', () => {
     expect(links[1]).toContain('target="_blank"');
     expect(links[1]).toContain('rel="noopener noreferrer"');
   });
+
+  it('не застревает на длинном тексте с множеством знаков $', () => {
+    const prices = 'Цена $5, '.repeat(4_000);
+    const dollars = '$'.repeat(10_000);
+    const html = renderMarkdown(`${prices}\n\n${dollars}\n\nФормула $x^2$.`);
+    expect(html).toContain('$5');
+    expect(html).toContain('class="katex"');
+    expect(html).not.toContain('katex-error');
+  });
 });

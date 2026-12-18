@@ -129,16 +129,30 @@ export function forgetAiKey(storage?: StorageLike): void {
   try {
     const raw = target.getItem(SETTINGS_KEY);
     if (raw) {
-      const parsed: unknown = JSON.parse(raw);
+      let parsed: unknown = null;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        // Повреждённую запись нельзя безопасно сохранить — удаляем её целиком.
+      }
       if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
         const next = { ...(parsed as Record<string, unknown>) };
         delete next.apiKey;
         target.setItem(SETTINGS_KEY, JSON.stringify(next));
+      } else {
+        target.removeItem(SETTINGS_KEY);
       }
     }
+  } catch {
+    // Если хранилище недоступно, из памяти вкладки ключ уже стёрт.
+  }
+
+  // Старый ключ OpenRouter хранится отдельно и должен удаляться даже при
+  // повреждённой записи актуальных настроек.
+  try {
     target.removeItem(LEGACY_SETTINGS_KEY);
   } catch {
-    // Если хранилище недоступно или испорчено, из памяти вкладки ключ уже стёрт.
+    // Хранилище недоступно — удалить нечего.
   }
 }
 

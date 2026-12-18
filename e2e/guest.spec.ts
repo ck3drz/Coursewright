@@ -157,7 +157,9 @@ test('заданное время не сбрасывается фоновой �
   await page.waitForFunction(
     ({ key, id }) => {
       const base = JSON.parse(localStorage.getItem(key) ?? 'null');
-      return base && !(id in base.progress);
+      // Метка открытия курса хранится только на устройстве, но снимок синхронизации
+      // после первого прохода уже содержит прогресс этого курса.
+      return typeof base?.progress?.[id]?.lastOpenedAt === 'number';
     },
     { key: syncBaseKey, id: course.id },
   );

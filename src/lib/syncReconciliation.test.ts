@@ -38,6 +38,48 @@ describe('reconcileAppState', () => {
     expect(result.state.progress[course.id].term).toEqual(local.progress[course.id].term);
   });
 
+  it('сохраняет локальную метку открытия курса при синхронизации', () => {
+    const course = createCourse(demoBlueprint, 'import');
+    const base = state(course);
+    const local = structuredClone(base);
+    local.progress[course.id].lastOpenedAt = 12345;
+    const remote = structuredClone(base);
+    remote.progress[course.id].done['0.0'] = true;
+
+    const result = reconcileAppState(base, local, remote);
+
+    expect(result.conflicts).toEqual([]);
+    expect(result.state.progress[course.id].lastOpenedAt).toBe(12345);
+    expect(result.state.progress[course.id].done['0.0']).toBe(true);
+  });
+
+  it('не возвращает метку открытия удалённого курса', () => {
+    const course = createCourse(demoBlueprint, 'import');
+    const base = state(course);
+    base.progress[course.id].notes['0.0'] = 'Исходная заметка';
+    const local = structuredClone(base);
+    local.progress[course.id].lastOpenedAt = 12345;
+    local.progress[course.id].notes['0.0'] = 'Локальная правка';
+    const remote = state();
+
+    const unresolved = reconcileAppState(base, local, remote);
+    const conflict = unresolved.conflicts[0];
+    const resolutions: ConflictResolutions = {
+      [conflict.key]: {
+        side: 'remote',
+        local: conflict.local,
+        remote: conflict.remote,
+        localGuard: conflict.localGuard,
+        remoteGuard: conflict.remoteGuard,
+      },
+    };
+    const result = reconcileAppState(base, local, remote, resolutions);
+
+    expect(result.conflicts).toEqual([]);
+    expect(result.state.courses).toEqual([]);
+    expect(result.state.progress[course.id]).toBeUndefined();
+  });
+
   it('requires an explicit choice when the same course ID has different content', () => {
     const localCourse = createCourse(demoBlueprint, 'import');
     const remoteCourse = structuredClone(localCourse);

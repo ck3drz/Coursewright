@@ -197,4 +197,22 @@ describe('aiSettings', () => {
     expect(loadAiSettings(storage).apiKey).toBe('');
     expect(loadAiSettings().apiKey).toBe('');
   });
+
+  it('удаляет старый ключ OpenRouter даже при повреждённых новых настройках', () => {
+    const storage = memoryStorage({
+      'coursewright/ai/v1': '{не json',
+      'coursewright/openrouter/v1': JSON.stringify({
+        apiKey: 'sk-old',
+        model: 'test/model',
+        remember: true,
+      }),
+    });
+    saveAiSession({ ...defaultAiSettings(), apiKey: 'tab-key' });
+
+    forgetAiKey(storage);
+
+    expect(storage.values.has('coursewright/ai/v1')).toBe(false);
+    expect(storage.values.has('coursewright/openrouter/v1')).toBe(false);
+    expect(loadAiSettings().apiKey).toBe('');
+  });
 });
