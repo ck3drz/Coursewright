@@ -87,6 +87,15 @@ describe('buildLessonPrompt', () => {
     expect(prompt).toContain('Python — это язык');
     expect(prompt).not.toContain('→ Как работает Python');
   });
+
+  it('просит оформлять формулы в LaTeX', () => {
+    const prompt = buildLessonPrompt(demoBlueprint, 0, 0);
+    expect(prompt).toContain('LaTeX');
+    expect(prompt).toContain('$$...$$');
+    expect(prompt).toContain('\\[...\\]');
+    expect(prompt).toContain('\\(...\\)');
+    expect(prompt).toContain('$...$');
+  });
 });
 
 describe('lessonLengthRange', () => {

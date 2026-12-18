@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSkeletonPrompt, estimateCourseVolume } from './prompt';
+import { buildSkeletonPrompt, estimateCourseVolume, PROMPT_TEXT } from './prompt';
 
 describe('estimateCourseVolume', () => {
   it('считает недели и часы из диапазона', () => {
@@ -75,5 +75,15 @@ describe('buildSkeletonPrompt', () => {
     expect(prompt).toContain('небольшой проект');
     expect(prompt).toContain('не повторяй названия уроков');
     expect(prompt).toContain('description формулируй как результат');
+  });
+});
+
+describe('PROMPT_TEXT', () => {
+  it('просит оформлять формулы в LaTeX', () => {
+    expect(PROMPT_TEXT).toContain('LaTeX');
+    expect(PROMPT_TEXT).toContain('$$...$$');
+    expect(PROMPT_TEXT).toContain('\\[...\\]');
+    expect(PROMPT_TEXT).toContain('\\(...\\)');
+    expect(PROMPT_TEXT).toContain('$...$');
   });
 });

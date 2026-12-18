@@ -253,6 +253,17 @@
   background: var(--color-accent-soft);
 }
 
+.course-prose .katex {
+  font-size: 1.05em;
+}
+
+.course-prose .katex-display {
+  margin: 1rem 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.25rem 0;
+}
+
 details[open] > summary .details-chevron {
   transform: rotate(180deg);
 }

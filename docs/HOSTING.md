@@ -203,7 +203,7 @@ form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
 - `worker-src 'self'` и `manifest-src 'self'` обязательны для service worker и манифеста; без них установка PWA не работает. `check:hosting` проверяет обе директивы;
 - meta CSP добавляется только в сборку: в исходном `index.html` её быть не должно, иначе Vite dev заблокирует инлайновый preamble Fast Refresh. Это тоже проверяет `check:hosting`;
 - `img-src 'self' data:` намеренно не разрешает внешние картинки из Markdown. Это защищает от трекинга; при необходимости ослабьте политику осознанно;
-- `style-src 'unsafe-inline'` нужен из-за inline-стилей прогресс-баров;
+- `style-src 'unsafe-inline'` нужен из-за inline-стилей прогресс-баров и вертикальной вёрстки формул KaTeX; шрифты KaTeX лежат локально в сборке и не требуют CDN;
 - Markdown санитизируется через DOMPurify, CSP — дополнительный слой защиты;
 - не добавляйте общий ключ AI-провайдера в сборку и не проксируйте его через статический хостинг: ключ должен оставаться у пользователя.
 

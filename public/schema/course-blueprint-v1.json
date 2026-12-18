@@ -71,7 +71,7 @@
                 "content": {
                   "type": "string",
                   "maxLength": 50000,
-                  "description": "Markdown с объяснением, примерами и критериями готовности."
+                  "description": "Markdown с объяснением, примерами и критериями готовности; формулы — в LaTeX: \\(...\\), $...$, \\[...\\], $$...$$."
                 },
                 "resources": {
                   "type": "array",
