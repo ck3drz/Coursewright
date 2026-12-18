@@ -11,6 +11,7 @@ import {
 } from '../lib/aiGeneration';
 import { analyzeCourse } from '../lib/courseQuality';
 import {
+  forgetAiKey,
   loadAiSettings,
   resolvedModel,
   saveAiSettings,
@@ -22,7 +23,13 @@ import {
   getAiProvider,
   type AiProviderId,
 } from '../lib/aiProviders';
-import { AiApiError, chatCompletion, type ChatFn } from '../lib/aiApi';
+import {
+  AiApiError,
+  chatCompletion,
+  checkConnection,
+  type ChatFn,
+  type ConnectionCheckResult,
+} from '../lib/aiApi';
 import { formatMinutes } from '../lib/plan';
 import { TYPE_LABEL } from '../lib/lessonTypes';
 import { plural } from '../lib/text';
@@ -86,6 +93,9 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState<BusyState>(null);
   const [progress, setProgress] = useState<Progress>(EMPTY_PROGRESS);
+  const [checking, setChecking] = useState(false);
+  const [checkResult, setCheckResult] = useState<ConnectionCheckResult | null>(null);
+  const [providerHint, setProviderHint] = useState('');
   const abortRef = useRef<AbortController | null>(null);
 
   const isBusy = busy !== null;
@@ -105,8 +115,9 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
   }
 
   function handleProviderChange(providerId: AiProviderId) {
-    if (isBusy) return;
+    if (isBusy || providerId === settings.provider) return;
     const preset = getAiProvider(providerId);
+    const hadKey = Boolean(settings.apiKey.trim());
     // Ключи разных сервисов несовместимы, поэтому при смене провайдера его нужно ввести заново.
     const next: AiSettings = {
       ...settings,
@@ -116,7 +127,53 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
     };
     setSettings(next);
     saveAiSettings(next);
+    setCheckResult(null);
+    setProviderHint(
+      hadKey
+        ? `Ключ ${provider.label} очищен: у каждого сервиса свой ключ. Вставьте ключ ${preset.label}.`
+        : '',
+    );
     setMessage('');
+  }
+
+  function handleKeyChange(value: string) {
+    setSettings((prev) => ({ ...prev, apiKey: value }));
+    setCheckResult(null);
+    if (value.trim()) setProviderHint('');
+  }
+
+  function handleForgetKey() {
+    setSettings((prev) => ({ ...prev, apiKey: '' }));
+    forgetAiKey();
+    setCheckResult(null);
+    setProviderHint('');
+  }
+
+  async function handleCheckConnection() {
+    if (checking || isBusy) return;
+    if (provider.requiresKey && !settings.apiKey.trim()) {
+      setCheckResult({ ok: false, message: `Введите API-ключ ${provider.label}.` });
+      return;
+    }
+    if (!chatEndpoint(settings.provider, settings.baseUrl)) {
+      setCheckResult({
+        ok: false,
+        message: 'Укажите адрес сервера с OpenAI-совместимым API, например http://localhost:11434/v1.',
+      });
+      return;
+    }
+    if (!activeModel) {
+      setCheckResult({ ok: false, message: 'Укажите ID модели.' });
+      return;
+    }
+
+    setChecking(true);
+    setCheckResult(null);
+    try {
+      setCheckResult(await checkConnection(settings, { model: activeModel }));
+    } finally {
+      setChecking(false);
+    }
   }
 
   function retryNotice({ delayMs, error }: { delayMs: number; error: AiApiError }) {
@@ -406,7 +463,7 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
                 onChange={(event) =>
                   handleProviderChange(event.target.value as AiProviderId)
                 }
-                disabled={isBusy}
+                disabled={isBusy || checking}
                 className="mt-1.5 w-full rounded-xl border border-line bg-paper/60 px-3 py-2 text-sm text-ink focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:opacity-60"
               >
                 {AI_PROVIDERS.map((item) => (
@@ -432,7 +489,7 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
                   placeholder="http://localhost:11434/v1"
                   autoComplete="off"
                   spellCheck={false}
-                  disabled={isBusy}
+                  disabled={isBusy || checking}
                   className="mt-1.5 w-full rounded-xl bg-[#111111] px-3 py-2 font-mono text-xs text-[#f2f2f2] placeholder:text-[#f2f2f2]/40 focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:opacity-60"
                 />
                 <span className="mt-1 block text-[11px] leading-relaxed text-muted">
@@ -450,18 +507,38 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
               <input
                 type="password"
                 value={settings.apiKey}
-                onChange={(event) =>
-                  setSettings((prev) => ({ ...prev, apiKey: event.target.value }))
-                }
+                onChange={(event) => handleKeyChange(event.target.value)}
                 onBlur={(event) =>
                   saveAiSettings({ ...settings, apiKey: event.currentTarget.value })
                 }
                 placeholder={provider.keyPlaceholder}
                 autoComplete="off"
-                disabled={isBusy}
+                disabled={isBusy || checking}
                 className="mt-1.5 w-full rounded-xl bg-[#111111] px-3 py-2 font-mono text-xs text-[#f2f2f2] placeholder:text-[#f2f2f2]/40 focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:opacity-60"
               />
             </label>
+            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] leading-relaxed text-muted">
+                {settings.apiKey.trim()
+                  ? settings.remember
+                    ? 'Ключ сохранён в этом браузере (localStorage).'
+                    : 'Ключ хранится только в памяти вкладки до перезагрузки.'
+                  : 'Ключ не задан.'}
+              </span>
+              {settings.apiKey.trim() && (
+                <button
+                  type="button"
+                  onClick={handleForgetKey}
+                  disabled={isBusy || checking}
+                  className="rounded-full border border-line bg-surface px-2.5 py-1 text-[10px] font-medium text-muted transition hover:border-danger/40 hover:text-danger disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Забыть ключ
+                </button>
+              )}
+            </div>
+            {providerHint && !settings.apiKey.trim() && (
+              <p className="mt-1.5 text-[11px] leading-relaxed text-accent">{providerHint}</p>
+            )}
             {provider.keysUrl && (
               <a
                 href={provider.keysUrl}
@@ -488,7 +565,7 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
                   saveAiSettings({ ...settings, model: event.currentTarget.value })
                 }
                 placeholder={provider.defaultModel || 'ID модели'}
-                disabled={isBusy}
+                disabled={isBusy || checking}
                 className="mt-1.5 w-full rounded-xl bg-[#111111] px-3 py-2 font-mono text-xs text-[#f2f2f2] placeholder:text-[#f2f2f2]/40 focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:opacity-60"
               />
               <datalist id="ai-models">
@@ -506,11 +583,39 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
                 type="checkbox"
                 checked={settings.remember}
                 onChange={(event) => handleRememberChange(event.target.checked)}
-                disabled={isBusy}
+                disabled={isBusy || checking}
                 className="mt-0.5 h-3.5 w-3.5 accent-[var(--color-accent)]"
               />
               Запомнить ключ в этом браузере. Без галочки он живёт только до перезагрузки страницы.
             </label>
+
+            <div className="mt-3 rounded-xl border border-line bg-paper/60 p-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleCheckConnection()}
+                  disabled={isBusy || checking}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink transition hover:border-accent/40 hover:text-accent disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <CheckIcon className="h-3.5 w-3.5" />
+                  {checking ? 'Проверяю…' : 'Проверить подключение'}
+                </button>
+                <span className="text-[11px] leading-relaxed text-muted">
+                  Короткий запрос к модели — без темы курса и без записи в черновик.
+                </span>
+              </div>
+              {checkResult && (
+                <p
+                  role="status"
+                  className={[
+                    'mt-2 rounded-lg px-2.5 py-1.5 text-[11px] leading-relaxed',
+                    checkResult.ok ? 'bg-accent-soft text-accent' : 'bg-danger/5 text-danger',
+                  ].join(' ')}
+                >
+                  {checkResult.message}
+                </p>
+              )}
+            </div>
 
             <p className="mt-3 flex items-start gap-2 rounded-xl border border-line bg-paper px-3 py-2 text-[11px] leading-relaxed text-muted">
               <WarningIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-danger" />

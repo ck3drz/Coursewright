@@ -298,6 +298,102 @@ function adjustBodyForParameters(
   return changed ? next : null;
 }
 
+export const CONNECTION_CHECK_TIMEOUT_MS = 20_000;
+
+export interface ConnectionCheckOptions {
+  model: string;
+  signal?: AbortSignal;
+  timeoutMs?: number;
+}
+
+export interface ConnectionCheckResult {
+  ok: boolean;
+  message: string;
+}
+
+function connectionCheckError(error: AiApiError, model: string): string {
+  const detail = error.message.trim();
+
+  if (error.status === 401 || error.status === 403) {
+    return `Ключ не принят (HTTP ${error.status}). Проверьте ключ и доступ к модели «${model}».`;
+  }
+  if (
+    error.status === 404 ||
+    /(?:model|модель)[^.\n]{0,60}(?:not found|does not exist|unknown|invalid)/i.test(detail) ||
+    /(?:not found|unknown model|does not exist)[^.\n]{0,60}model/i.test(detail)
+  ) {
+    return `Модель не найдена (HTTP ${error.status || '—'}). Проверьте ID модели «${model}» и адрес API.`;
+  }
+  if (error.status === 429) {
+    const wait = error.retryAfter
+      ? ` Повторите через ${error.retryAfter} с.`
+      : ' Попробуйте позже.';
+    return `Лимит запросов исчерпан (HTTP 429).${wait} Или выберите другую модель.`;
+  }
+  if (error.status === 402) {
+    return 'У провайдера закончился баланс или платный тариф: проверьте кредиты аккаунта.';
+  }
+  if (error.status === 0) {
+    if (/не ответила/.test(detail)) return detail;
+    return `${detail} Возможно, сервис не разрешает запросы из браузера (CORS) или нет сети.`;
+  }
+  if (error.status >= 500) {
+    return `Сервис временно недоступен (HTTP ${error.status}). Попробуйте позже.`;
+  }
+  return detail || `Провайдер вернул ошибку HTTP ${error.status}.`;
+}
+
+/**
+ * Короткий пробный запрос к выбранной модели: проверяет ключ, доступ к модели и сеть,
+ * не требуя темы курса и не создавая черновик.
+ */
+export async function checkConnection(
+  connection: AiConnection,
+  options: ConnectionCheckOptions,
+  fetchImpl: typeof fetch = fetch,
+): Promise<ConnectionCheckResult> {
+  try {
+    const result = await chatCompletion(
+      connection,
+      {
+        model: options.model,
+        messages: [{ role: 'user', content: 'Ответь одним словом: ок' }],
+        temperature: 0,
+        maxTokens: 8,
+        timeoutMs: options.timeoutMs ?? CONNECTION_CHECK_TIMEOUT_MS,
+        signal: options.signal,
+      },
+      fetchImpl,
+    );
+
+    return {
+      ok: true,
+      message: `Ключ принят: модель ${result.model?.trim() || options.model} ответила.`,
+    };
+  } catch (error) {
+    if (error instanceof AiApiError) {
+      // Модели с рассуждениями могут израсходовать 8 токенов на reasoning и не выдать текст.
+      if (
+        error.status === 200 &&
+        (/лимиту токенов/.test(error.message) || /только рассуждения/.test(error.message))
+      ) {
+        return {
+          ok: true,
+          message: `Ключ принят: модель ${options.model} ответила, но короткого лимита не хватило для текста.`,
+        };
+      }
+      return { ok: false, message: connectionCheckError(error, options.model) };
+    }
+    if (error instanceof Error && error.name === 'AbortError') {
+      return { ok: false, message: 'Проверка подключения отменена.' };
+    }
+    return {
+      ok: false,
+      message: error instanceof Error ? error.message : 'Не удалось проверить подключение.',
+    };
+  }
+}
+
 export async function chatCompletion(
   connection: AiConnection,
   options: ChatOptions,

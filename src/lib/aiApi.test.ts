@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { chatCompletion, type AiConnection } from './aiApi';
+import { chatCompletion, checkConnection, type AiConnection } from './aiApi';
 
 const OPENROUTER: AiConnection = { provider: 'openrouter', apiKey: 'secret-key' };
 
@@ -366,5 +366,134 @@ describe('chatCompletion', () => {
         fetchImpl as unknown as typeof fetch,
       ),
     ).rejects.toMatchObject({ name: 'AbortError' });
+  });
+});
+
+describe('checkConnection', () => {
+  it('делает короткий запрос и сообщает, что ключ принят', async () => {
+    const fetchImpl = vi.fn(async () => answer('ок'));
+
+    const result = await checkConnection(
+      OPENROUTER,
+      { model: 'test/model' },
+      fetchImpl as unknown as typeof fetch,
+    );
+
+    expect(result).toEqual({
+      ok: true,
+      message: expect.stringContaining('Ключ принят'),
+    });
+
+    const [, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toMatchObject({
+      model: 'test/model',
+      temperature: 0,
+      max_tokens: 8,
+    });
+  });
+
+  it('не считает короткий ответ с рассуждениями ошибкой подключения', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse({
+        choices: [
+          { finish_reason: 'length', message: { content: '', reasoning: 'думаю…' } },
+        ],
+      }),
+    );
+
+    const result = await checkConnection(
+      OPENROUTER,
+      { model: 'test/model' },
+      fetchImpl as unknown as typeof fetch,
+    );
+
+    expect(result.ok).toBe(true);
+    expect(result.message).toContain('Ключ принят');
+  });
+
+  it('объясняет отклонённый ключ', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse({ error: { message: 'Invalid API key' } }, 401),
+    );
+
+    const result = await checkConnection(
+      OPENROUTER,
+      { model: 'test/model' },
+      fetchImpl as unknown as typeof fetch,
+    );
+
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain('Ключ не принят');
+    expect(result.message).toContain('401');
+  });
+
+  it('объясняет ненайденную модель', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse({ error: { message: 'Model not found' } }, 404),
+    );
+
+    const result = await checkConnection(
+      OPENROUTER,
+      { model: 'missing/model' },
+      fetchImpl as unknown as typeof fetch,
+    );
+
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain('Модель не найдена');
+    expect(result.message).toContain('missing/model');
+  });
+
+  it('объясняет лимит запросов и Retry-After', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse({ error: { message: 'Rate limit exceeded' } }, 429, {
+        'Retry-After': '12',
+      }),
+    );
+
+    const result = await checkConnection(
+      OPENROUTER,
+      { model: 'test/model' },
+      fetchImpl as unknown as typeof fetch,
+    );
+
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain('Лимит запросов');
+    expect(result.message).toContain('12 с');
+  });
+
+  it('объясняет сеть и возможный CORS', async () => {
+    const fetchImpl = vi.fn(async () => {
+      throw new TypeError('Failed to fetch');
+    });
+
+    const result = await checkConnection(
+      OPENROUTER,
+      { model: 'test/model' },
+      fetchImpl as unknown as typeof fetch,
+    );
+
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain('Не удалось связаться');
+    expect(result.message).toContain('CORS');
+  });
+
+  it('объясняет таймаут проверки', async () => {
+    const fetchImpl = vi.fn(
+      (_url: string, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('Aborted', 'AbortError'));
+          });
+        }),
+    );
+
+    const result = await checkConnection(
+      OPENROUTER,
+      { model: 'test/model', timeoutMs: 20 },
+      fetchImpl as unknown as typeof fetch,
+    );
+
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain('не ответила');
   });
 });

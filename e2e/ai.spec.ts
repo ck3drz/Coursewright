@@ -16,3 +16,62 @@ test('провайдер AI выбирается и переживает пер�
   await expect(page.getByLabel('Провайдер')).toHaveValue('openai');
   await expect(page.getByLabel('API-ключ OpenAI')).toBeVisible();
 });
+
+test('проверка подключения, подсказка при смене провайдера и забывание ключа', async ({ page }) => {
+  await page.goto('/#/ai');
+
+  const keyInput = page.getByLabel('API-ключ OpenRouter');
+  await keyInput.fill('sk-or-test');
+  await expect(
+    page.getByText('Ключ хранится только в памяти вкладки до перезагрузки.'),
+  ).toBeVisible();
+
+  await page.route('https://openrouter.ai/**', async (route) => {
+    const cors = {
+      'Access-Control-Allow-Origin': 'http://127.0.0.1:4173',
+      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'authorization,content-type,http-referer,x-title',
+    };
+    if (route.request().method() === 'OPTIONS') {
+      await route.fulfill({ status: 204, headers: cors });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      headers: { ...cors, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'google/gemma-4-31b-it:free',
+        choices: [{ message: { content: 'ок' } }],
+      }),
+    });
+  });
+
+  const checkButton = page.getByRole('button', { name: 'Проверить подключение' });
+  await expect(checkButton).toBeEnabled();
+  await checkButton.click();
+  await expect(page.getByRole('status')).toContainText('Ключ принят');
+  await expect(page.getByRole('heading', { name: 'Черновик' })).toHaveCount(0);
+
+  await page.getByLabel('Провайдер').selectOption('openai');
+  await expect(page.getByLabel('API-ключ OpenAI')).toHaveValue('');
+  await expect(page.getByText(/Ключ OpenRouter очищен/)).toBeVisible();
+
+  await page.getByLabel('API-ключ OpenAI').fill('sk-openai-test');
+  await page.getByRole('checkbox', { name: /Запомнить ключ/ }).check();
+  await expect(page.getByText('Ключ сохранён в этом браузере (localStorage).')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Забыть ключ' }).click();
+  await expect(page.getByLabel('API-ключ OpenAI')).toHaveValue('');
+  await expect(page.getByText('Ключ не задан.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Забыть ключ' })).toHaveCount(0);
+
+  const stored = await page.evaluate(
+    () => JSON.parse(localStorage.getItem('coursewright/ai/v1') ?? '{}') as Record<string, unknown>,
+  );
+  expect(stored.apiKey).toBeUndefined();
+  expect(stored.provider).toBe('openai');
+
+  await page.reload();
+  await expect(page.getByLabel('Провайдер')).toHaveValue('openai');
+  await expect(page.getByLabel('API-ключ OpenAI')).toHaveValue('');
+});
