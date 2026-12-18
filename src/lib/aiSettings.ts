@@ -114,6 +114,29 @@ export function saveAiSettings(settings: AiSettings, storage?: StorageLike): voi
   }
 }
 
+/** Забывает ключ и в памяти вкладки, и в localStorage, сохраняя провайдера, модель и адрес. */
+export function forgetAiKey(storage?: StorageLike): void {
+  if (sessionSettings) sessionSettings = { ...sessionSettings, apiKey: '' };
+
+  const target = storage ?? (typeof window === 'undefined' ? undefined : window.localStorage);
+  if (!target) return;
+
+  try {
+    const raw = target.getItem(SETTINGS_KEY);
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw);
+      if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+        const next = { ...(parsed as Record<string, unknown>) };
+        delete next.apiKey;
+        target.setItem(SETTINGS_KEY, JSON.stringify(next));
+      }
+    }
+    target.removeItem(LEGACY_SETTINGS_KEY);
+  } catch {
+    // Если хранилище недоступно или испорчено, из памяти вкладки ключ уже стёрт.
+  }
+}
+
 /** Модель для запроса: пустое поле заменяется моделью провайдера по умолчанию. */
 export function resolvedModel(settings: AiSettings): string {
   return settings.model.trim() || getAiProvider(settings.provider).defaultModel;

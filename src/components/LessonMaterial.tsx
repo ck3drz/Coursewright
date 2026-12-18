@@ -6,6 +6,7 @@ import { buildLessonPrompt, parseLessonMaterial, type LessonPatch } from '../lib
 import { lessonQualityNotes } from '../lib/courseQuality';
 import { describeAiError, generateLesson, retryReason } from '../lib/aiGeneration';
 import {
+  forgetAiKey,
   loadAiSettings,
   resolvedModel,
   saveAiSettings,
@@ -56,6 +57,7 @@ export function LessonMaterial({
   const [aiNotice, setAiNotice] = useState('');
   const [aiError, setAiError] = useState('');
   const [aiIssues, setAiIssues] = useState<ValidationIssue[]>([]);
+  const [providerHint, setProviderHint] = useState('');
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => () => abortRef.current?.abort(), []);
@@ -103,8 +105,9 @@ export function LessonMaterial({
   }
 
   function handleProviderChange(providerId: AiProviderId) {
-    if (aiBusy) return;
+    if (aiBusy || providerId === aiSettings.provider) return;
     const preset = getAiProvider(providerId);
+    const hadKey = Boolean(aiSettings.apiKey.trim());
     // Ключи разных сервисов несовместимы, поэтому при смене провайдера его нужно ввести заново.
     const next: AiSettings = {
       ...aiSettings,
@@ -114,6 +117,22 @@ export function LessonMaterial({
     };
     setAiSettings(next);
     saveAiSettings(next);
+    setProviderHint(
+      hadKey
+        ? `Ключ ${provider.label} очищен: у каждого сервиса свой ключ. Вставьте ключ ${preset.label}.`
+        : '',
+    );
+  }
+
+  function handleKeyChange(value: string) {
+    setAiSettings((prev) => ({ ...prev, apiKey: value }));
+    if (value.trim()) setProviderHint('');
+  }
+
+  function handleForgetKey() {
+    setAiSettings((prev) => ({ ...prev, apiKey: '' }));
+    forgetAiKey();
+    setProviderHint('');
   }
 
   async function generateWithByok() {
@@ -340,9 +359,7 @@ export function LessonMaterial({
                 <input
                   type="password"
                   value={aiSettings.apiKey}
-                  onChange={(event) =>
-                    setAiSettings((prev) => ({ ...prev, apiKey: event.target.value }))
-                  }
+                  onChange={(event) => handleKeyChange(event.target.value)}
                   onBlur={(event) =>
                     saveAiSettings({ ...aiSettings, apiKey: event.currentTarget.value })
                   }
@@ -375,6 +392,29 @@ export function LessonMaterial({
                 </datalist>
               </label>
             </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[10px] leading-relaxed text-muted">
+                {aiSettings.apiKey.trim()
+                  ? aiSettings.remember
+                    ? 'Ключ сохранён в этом браузере (localStorage).'
+                    : 'Ключ хранится только в памяти вкладки до перезагрузки.'
+                  : 'Ключ не задан.'}
+              </span>
+              {aiSettings.apiKey.trim() && (
+                <button
+                  type="button"
+                  onClick={handleForgetKey}
+                  disabled={aiBusy}
+                  className="rounded-full border border-line bg-surface px-2.5 py-1 text-[10px] font-medium text-muted transition hover:border-danger/40 hover:text-danger disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Забыть ключ
+                </button>
+              )}
+            </div>
+            {providerHint && !aiSettings.apiKey.trim() && (
+              <p className="text-[11px] leading-relaxed text-accent">{providerHint}</p>
+            )}
 
             <label className="flex items-start gap-2 text-[11px] leading-relaxed text-muted">
               <input

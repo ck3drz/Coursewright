@@ -3,6 +3,7 @@ import type { StorageLike } from './store';
 import { getAiProvider } from './aiProviders';
 import {
   defaultAiSettings,
+  forgetAiKey,
   loadAiSettings,
   resolvedModel,
   saveAiSettings,
@@ -154,5 +155,30 @@ describe('aiSettings', () => {
     >;
     expect(stored.apiKey).toBeUndefined();
     expect(loadAiSettings(storage).apiKey).toBe('');
+  });
+
+  it('забывает ключ и в памяти вкладки, и в localStorage, сохраняя провайдера и модель', () => {
+    const storage = memoryStorage();
+    const settings = {
+      ...defaultAiSettings(),
+      provider: 'openai' as const,
+      apiKey: 'sk-secret',
+      model: 'gpt-4.1-mini',
+      remember: true,
+    };
+    saveAiSettings(settings, storage);
+
+    forgetAiKey(storage);
+
+    const stored = JSON.parse(storage.values.get('coursewright/ai/v1') ?? '{}') as Record<
+      string,
+      unknown
+    >;
+    expect(stored.apiKey).toBeUndefined();
+    expect(stored.provider).toBe('openai');
+    expect(stored.model).toBe('gpt-4.1-mini');
+    expect(stored.remember).toBe(true);
+    expect(loadAiSettings(storage).apiKey).toBe('');
+    expect(loadAiSettings().apiKey).toBe('');
   });
 });
