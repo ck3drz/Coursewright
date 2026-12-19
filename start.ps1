@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Запускает Coursewright локально.
+    Запускает поинтер локально.
 
 .DESCRIPTION
     Проверяет Node.js, при необходимости ставит зависимости, собирает проект
@@ -140,18 +140,18 @@ if ($Check) {
     exit $LASTEXITCODE
 }
 
-# Если порт занят, проверяем, не запущен ли уже Coursewright.
+# Если порт занят, проверяем, не запущен ли уже поинтер.
 if (Test-PortBusy $Port) {
     $alreadyRunning = $false
     try {
         $response = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$Port" -TimeoutSec 3
-        if ($response.Content -match 'Coursewright') { $alreadyRunning = $true }
+        if ($response.Content -match 'поинтер') { $alreadyRunning = $true }
     } catch {
         $alreadyRunning = $false
     }
 
     if ($alreadyRunning) {
-        Write-Host "Coursewright уже запущен на http://127.0.0.1:$Port" -ForegroundColor Green
+        Write-Host "поинтер уже запущен на http://127.0.0.1:$Port" -ForegroundColor Green
         if (-not $NoBrowser) { Start-Process "http://127.0.0.1:$Port" }
         exit 0
     }

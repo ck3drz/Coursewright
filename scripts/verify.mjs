@@ -12,7 +12,7 @@ function fail(message) {
 }
 
 if (rawArgs.includes('--help') || rawArgs.includes('-h')) {
-  console.log(`Проверяет Coursewright локально: unit-тесты, типы, production-сборку и CSP/PWA.
+  console.log(`Проверяет поинтер локально: unit-тесты, типы, production-сборку и CSP/PWA.
 
 Использование:
   pnpm verify            # unit-тесты, типы, сборка, check:hosting

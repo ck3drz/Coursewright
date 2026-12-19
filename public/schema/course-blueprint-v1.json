@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://coursewright.app/schema/course-blueprint-v1.json",
+  "$id": "https://ck3drz.github.io/Pointer/schema/course-blueprint-v1.json",
   "title": "Course Blueprint v1",
   "description": "Учебный план из нейросети: модули, уроки, материалы и оценки времени.",
   "type": "object",

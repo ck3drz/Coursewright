@@ -24,7 +24,7 @@ export function Footer() {
           </a>
           <span>Гостевые данные хранятся в браузере</span>
           <a
-            href="https://github.com/ck3drz/Coursewright"
+            href="https://github.com/ck3drz/Pointer"
             target="_blank"
             rel="noopener noreferrer"
             className="underline decoration-line underline-offset-4 hover:text-ink"

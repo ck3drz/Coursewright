@@ -1,6 +1,6 @@
-# Хостинг Coursewright
+# Хостинг поинтер
 
-Coursewright — статическое SPA: гостевое состояние живёт в `localStorage`, а необязательная синхронизация аккаунта использует Supabase напрямую из браузера. Сборка кладёт файлы в `dist`; для публикации достаточно статического хостинга: Netlify, Vercel, Cloudflare Pages, GitHub Pages или обычного nginx.
+поинтер — статическое SPA: гостевое состояние живёт в `localStorage`, а необязательная синхронизация аккаунта использует Supabase напрямую из браузера. Сборка кладёт файлы в `dist`; для публикации достаточно статического хостинга: Netlify, Vercel, Cloudflare Pages, GitHub Pages или обычного nginx.
 
 ## Что публикуется
 
@@ -15,7 +15,7 @@ pnpm verify
 
 В проекте уже настроено:
 
-- `base: './'` в `vite.config.ts` — сайт работает и в корне домена, и в подпапке вроде `/Coursewright/`;
+- `base: './'` в `vite.config.ts` — сайт работает и в корне домена, и в подпапке вроде `/Pointer/`;
 - hash-маршруты (`#/course/...`) — серверные rewrite и SPA-fallback не нужны;
 - `netlify.toml` — команда сборки и каталог публикации для Netlify;
 - `vercel.json` — сборка, кэш и заголовки безопасности для Vercel;
@@ -85,7 +85,7 @@ curl -I https://ваш-домен.netlify.app/
 2. В **Build and deployment → Source** выберите **GitHub Actions**.
 3. Сделайте push в `main` или `master` (или запустите workflow вручную во вкладке Actions).
 
-Сайт откроется по адресу `https://<user>.github.io/Coursewright/`. Благодаря `base: './'` подпапка работает без правок. Пользовательские домены настраиваются там же, в **Settings → Pages → Custom domain**.
+Сайт откроется по адресу `https://<user>.github.io/Pointer/`. Благодаря `base: './'` подпапка работает без правок. Пользовательские домены настраиваются там же, в **Settings → Pages → Custom domain**.
 
 Ограничения GitHub Pages: он не позволяет задавать HTTP-заголовки, поэтому `Referrer-Policy`, HSTS, `X-Frame-Options` и `frame-ancestors` там не работают, а `public/_headers` просто лежит рядом с сайтом. Взамен при сборке в `dist/index.html` добавляется meta CSP (`vite.config.ts`), и она действует на Pages. Кэширование тоже недоступно: `/assets/*` живут с кэшем GitHub (~10 минут) вместо года; `sw.js` кэшируется примерно на 10 минут, поэтому новая версия PWA появляется с задержкой. Если нужны полноценные заголовки, поставьте перед сайтом Cloudflare или используйте Netlify/Vercel/Cloudflare Pages.
 
@@ -97,7 +97,7 @@ curl -I https://ваш-домен.netlify.app/
 server {
   listen 443 ssl;
   server_name course.example.com;
-  root /var/www/coursewright;
+  root /var/www/pointer;
   index index.html;
 
   location /assets/ {
@@ -133,7 +133,7 @@ server {
 2. **SQL Editor → New query**: вставьте `supabase/schema.sql` целиком и нажмите Run. Скрипт идемпотентен, его можно запускать повторно; он добавляет в уже существующие таблицы `deleted_at` для мягких удалений и поле срока курса.
 3. **Project Settings → API**: скопируйте Project URL и `anon public` ключ.
 4. Локально: скопируйте `.env.example` в `.env.local` и заполните обе переменные. `.env.local` в `.gitignore`.
-5. **Authentication → URL Configuration**: в `Redirect URLs` добавьте адреса возврата — `http://localhost:5173/` и `https://<user>.github.io/Coursewright/` (со слэшем на конце, без `#`). В `Site URL` укажите основной адрес.
+5. **Authentication → URL Configuration**: в `Redirect URLs` добавьте адреса возврата — `http://localhost:5173/` и `https://<user>.github.io/Pointer/` (со слэшем на конце, без `#`). В `Site URL` укажите основной адрес.
 6. **Authentication → Providers → Email**: включите Email и выключите **Confirm email**. Тогда `signUp` сразу выдаёт сессию, письмо не отправляется, и вход по паролю работает без SMTP. Для Google: создайте OAuth-клиент в Google Cloud, redirect URI `https://<project>.supabase.co/auth/v1/callback`, затем включите провайдер в Supabase и вставьте Client ID/Secret.
    - **Пароль — основной способ входа**, особенно в установленной PWA: он не зависит от почты, а ссылка на iOS открывается в Safari. Если **Confirm email** оставить включённым, регистрация снова потребует письма, и без своего SMTP пройдут только адреса участников организации.
    - **Почта по умолчанию не для продакшена.** Встроенный SMTP Supabase отправляет письма только на адреса участников организации и не больше 2 писем в час. Для реальных пользователей настройте свой SMTP (Resend, Brevo, Postmark, SES) в **Authentication → Emails → SMTP Settings**; после этого лимит станет 30 писем в час (и его можно поднять).
@@ -228,9 +228,9 @@ form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
 
 ## Иконки и карточка для соцсетей
 
-Иконки лежат в `public/` и повторяют знак из `src/components/Logo.tsx`: `favicon.svg` — ступени на зелёном скруглённом квадрате, `favicon.ico` — те же кадры 16/32/48, `pwa-64x64`, `pwa-192x192`, `pwa-512x512` — иконки установки, `maskable-icon-512x512` — фон без скруглений с запасом под маску Android, `apple-touch-icon-180x180` — квадрат без прозрачности, потому что iOS скругляет сам. Размеры сверяет `pnpm check:hosting`, поэтому иконки меняются вместе с манифестом в `vite.config.ts`.
+Иконки лежат в `public/` и повторяют знак из `src/components/Logo.tsx`: `favicon.svg` — белая звёздочка на синем скруглённом квадрате, `favicon.ico` — те же кадры 16/32/48, `pwa-64x64`, `pwa-192x192`, `pwa-512x512` — иконки установки, `maskable-icon-512x512` — фон без скруглений с запасом под маску Android, `apple-touch-icon-180x180` — квадрат без прозрачности, потому что iOS скругляет сам. Размеры сверяет `pnpm check:hosting`, поэтому иконки меняются вместе с манифестом в `vite.config.ts`.
 
-`og-image.png` — карточка 1200×630 для Telegram, VK и Slack. Соцсети не принимают относительные адреса, поэтому `og:url` и `og:image` подставляются из `VITE_SITE_URL`, а без переменной — из `https://ck3drz.github.io/Coursewright/`. На своём домене задайте `VITE_SITE_URL=https://example.com/` в `.env.local` или в переменных сборки хостинга, иначе карточка будет вести на GitHub Pages.
+`og-image.png` — карточка 1200×630 для Telegram, VK и Slack. Соцсети не принимают относительные адреса, поэтому `og:url` и `og:image` подставляются из `VITE_SITE_URL`, а без переменной — из `https://ck3drz.github.io/Pointer/`. На своём домене задайте `VITE_SITE_URL=https://example.com/` в `.env.local` или в переменных сборки хостинга, иначе карточка будет вести на GitHub Pages.
 
 Логотип меняется в трёх местах сразу: знак в `src/components/Logo.tsx`, `public/favicon.svg` и PNG-иконки — они рисуются по тем же координатам, что и `favicon.svg`.
 
