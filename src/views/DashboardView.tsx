@@ -3,6 +3,7 @@ import { CourseCard } from '../components/CourseCard';
 import { ProgressRing } from '../components/Progress';
 import { ActivityHeatmap } from '../components/ActivityHeatmap';
 import { TermWarnings } from '../components/TermPanel';
+import { AddCourseMenu } from '../components/AddCourseMenu';
 import { OverallPace, TrendSparkline } from '../components/TrendSparkline';
 import { trendSeries } from '../lib/pace';
 import { TYPE_LABEL } from '../lib/lessonTypes';
@@ -129,9 +130,7 @@ export function DashboardView({ courses, progress, onDelete }: DashboardViewProp
             <p className="text-[10px] text-muted">Библиотека</p>
             <h2 className="mt-1 font-display text-2xl tracking-tight">Все курсы</h2>
           </div>
-          <a href="#/import" className="text-sm font-medium text-accent hover:underline">
-            + Добавить курс
-          </a>
+          <AddCourseMenu />
         </div>
 
         <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

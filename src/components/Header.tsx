@@ -3,6 +3,8 @@ import type { Route } from '../types';
 import type { AuthUser } from '../lib/auth';
 import { applyTheme, writeStoredTheme, type ThemeName } from '../lib/theme';
 import { Logo } from './Logo';
+import { CloudIndicator } from './CloudIndicator';
+import type { IndicatorState } from '../lib/syncIndicator';
 
 function linkClass(active: boolean): string {
   return [
@@ -32,10 +34,12 @@ export function Header({
   route,
   user = null,
   authEnabled = false,
+  sync,
 }: {
   route: Route;
   user?: AuthUser | null;
   authEnabled?: boolean;
+  sync?: { indicator: IndicatorState; onRetry: () => void; onBackup: () => void };
 }) {
   const inLibrary = route.name === 'library' || route.name === 'course' || route.name === 'lesson';
   const [theme, setTheme] = useState<ThemeName>(() =>
@@ -72,6 +76,7 @@ export function Header({
           <a href="#/about" className={linkClass(route.name === 'about')} aria-current={route.name === 'about' ? 'page' : undefined}>
             О проекте
           </a>
+          {sync && <CloudIndicator indicator={sync.indicator} onRetry={sync.onRetry} onBackup={sync.onBackup} />}
           <button
             type="button"
             onClick={toggleTheme}
