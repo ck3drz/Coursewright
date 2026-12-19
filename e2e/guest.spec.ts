@@ -44,7 +44,7 @@ test('заданное время не сбрасывается фоновой �
   const course = createCourse(demoBlueprint, 'import');
   const userId = '00000000-0000-4000-8000-000000000001';
   const cloudCourseId = '00000000-0000-4000-8000-000000000002';
-  const syncBaseKey = `coursewright/sync/base/${encodeURIComponent(userId)}`;
+  const syncBaseKey = `pointer/sync/base/${encodeURIComponent(userId)}`;
   const now = new Date().toISOString();
   const blueprint = {
     schema: course.schema,
