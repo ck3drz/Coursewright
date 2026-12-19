@@ -27,8 +27,13 @@ const LIMITS = {
   title: 160,
   lessonTitle: 200,
   content: 50_000,
+  totalContent: 1_000_000,
+  url: 2048,
   minutes: 600,
+  rawInput: 2_000_000,
 };
+
+export const MAX_IMPORT_TEXT = LIMITS.rawInput;
 
 class IssueList {
   readonly issues: ValidationIssue[] = [];
@@ -122,10 +127,67 @@ function unwrapJson(raw: string): string {
 }
 
 function repairCommonJson(text: string): string {
-  return text
-    .replace(/[\u201c\u201d]/g, '"')
-    .replace(/\u2019/g, "'")
-    .replace(/,\s*([}\]])/g, '$1');
+  // Правим только разметку вне строк: запятая или умные кавычки внутри
+  // content не должны менять текст урока.
+  let result = '';
+  let quote: '"' | '“' | null = null;
+  let escaped = false;
+
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index];
+
+    if (quote) {
+      if (escaped) {
+        result += char;
+        escaped = false;
+        continue;
+      }
+      if (char === '\\') {
+        result += char;
+        escaped = true;
+        continue;
+      }
+      if (quote === '"' && char === '"') {
+        result += char;
+        quote = null;
+        continue;
+      }
+      if (quote === '“' && char === '”') {
+        result += '"';
+        quote = null;
+        continue;
+      }
+      result += char;
+      continue;
+    }
+
+    if (char === '"') {
+      result += char;
+      quote = '"';
+      continue;
+    }
+    if (char === '“') {
+      result += '"';
+      quote = '“';
+      continue;
+    }
+    if (char === '”') {
+      result += '"';
+      continue;
+    }
+    if (char === '’') {
+      result += "'";
+      continue;
+    }
+    if (char === ',') {
+      let next = index + 1;
+      while (next < text.length && /\s/.test(text[next])) next += 1;
+      if (text[next] === '}' || text[next] === ']') continue;
+    }
+    result += char;
+  }
+
+  return result;
 }
 
 function syntaxError(raw: string, message: string): ValidationIssue[] {
@@ -158,6 +220,17 @@ export type LenientJsonResult =
   | { ok: false; issues: ValidationIssue[] };
 
 export function parseLenientJson(raw: string): LenientJsonResult {
+  if (raw.length > LIMITS.rawInput) {
+    return {
+      ok: false,
+      issues: [
+        {
+          path: '',
+          message: `Слишком большой JSON: ${raw.length} символов при максимуме ${LIMITS.rawInput}.`,
+        },
+      ],
+    };
+  }
   const source = raw.trim();
   if (!source) {
     return { ok: false, issues: [{ path: '', message: 'Поле пустое — вставьте JSON.' }] };
@@ -176,6 +249,17 @@ export function parseLenientJson(raw: string): LenientJsonResult {
 }
 
 export function parseBlueprintText(raw: string): ParseResult {
+  if (raw.length > LIMITS.rawInput) {
+    return {
+      ok: false,
+      issues: [
+        {
+          path: '',
+          message: `Слишком большой JSON: ${raw.length} символов при максимуме ${LIMITS.rawInput}.`,
+        },
+      ],
+    };
+  }
   const source = raw.trim();
   if (!source) {
     return {
@@ -229,6 +313,8 @@ export function validateBlueprint(value: unknown, initialWarnings: string[] = []
 
   const modules: CourseModule[] = [];
   const modulesValue = root.modules;
+  let totalContentLength = 0;
+  let totalContentReported = false;
 
   if (modulesValue === undefined || modulesValue === null) {
     issues.add('modules', 'Нет поля modules: курс должен содержать хотя бы один модуль.');
@@ -366,6 +452,14 @@ export function validateBlueprint(value: unknown, initialWarnings: string[] = []
               );
             } else {
               content = contentValue;
+              totalContentLength += contentValue.length;
+              if (totalContentLength > LIMITS.totalContent && !totalContentReported) {
+                totalContentReported = true;
+                issues.add(
+                  'modules',
+                  `Слишком большой общий объём материалов: ${totalContentLength} символов при максимуме ${LIMITS.totalContent} на курс.`,
+                );
+              }
             }
           }
 
@@ -406,14 +500,22 @@ export function validateBlueprint(value: unknown, initialWarnings: string[] = []
                   issues.add(`${resourcePath}.url`, 'У ссылки нет адреса.');
                   return;
                 }
-                if (!isHttpUrl(urlValue.trim())) {
+                const url = urlValue.trim();
+                if (url.length > LIMITS.url) {
                   issues.add(
                     `${resourcePath}.url`,
-                    `Адрес «${urlValue.trim()}» не похож на http(s)-ссылку.`,
+                    `Слишком длинный адрес ссылки: ${url.length} символов при максимуме ${LIMITS.url}.`,
                   );
                   return;
                 }
-                if (resourceTitle) resources.push({ title: resourceTitle, url: urlValue.trim() });
+                if (!isHttpUrl(url)) {
+                  issues.add(
+                    `${resourcePath}.url`,
+                    `Адрес «${url}» не похож на http(s)-ссылку.`,
+                  );
+                  return;
+                }
+                if (resourceTitle) resources.push({ title: resourceTitle, url });
               });
             }
           }

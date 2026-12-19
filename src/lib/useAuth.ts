@@ -27,24 +27,30 @@ export function useAuth(): AuthState {
     let unsubscribe: (() => void) | null = null;
 
     void (async () => {
-      const client = await loadSupabase();
-      if (!client || !active) {
+      try {
+        const client = await loadSupabase();
+        if (!client || !active) {
+          if (active) setLoading(false);
+          return;
+        }
+
+        const { data } = client.auth.onAuthStateChange((_event, session) => {
+          setUser(toAuthUser(session?.user ?? null));
+          setLoading(false);
+        });
+        unsubscribe = () => data.subscription.unsubscribe();
+
+        const { data: sessionData } = await client.auth.getSession();
+        if (!active) return;
+        setUser(toAuthUser(sessionData.session?.user ?? null));
+        // Обмен ?code= на сессию уже произошёл — чистим адрес.
+        cleanAuthParams();
+      } catch {
+        // Без сессии приложение продолжает работать в гостевом режиме.
+        if (active) setUser(null);
+      } finally {
         if (active) setLoading(false);
-        return;
       }
-
-      const { data } = client.auth.onAuthStateChange((_event, session) => {
-        setUser(toAuthUser(session?.user ?? null));
-        setLoading(false);
-      });
-      unsubscribe = () => data.subscription.unsubscribe();
-
-      const { data: sessionData } = await client.auth.getSession();
-      if (!active) return;
-      setUser(toAuthUser(sessionData.session?.user ?? null));
-      setLoading(false);
-      // Обмен ?code= на сессию уже произошёл — чистим адрес.
-      cleanAuthParams();
     })();
 
     return () => {

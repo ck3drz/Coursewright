@@ -461,6 +461,24 @@ describe('checkConnection', () => {
     expect(result.message).toContain('12 с');
   });
 
+  it('понимает Retry-After в формате HTTP-даты', async () => {
+    const retryAt = new Date(Date.now() + 30_000).toUTCString();
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse({ error: { message: 'Rate limit exceeded' } }, 429, {
+        'Retry-After': retryAt,
+      }),
+    );
+
+    const result = await checkConnection(
+      OPENROUTER,
+      { model: 'test/model' },
+      fetchImpl as unknown as typeof fetch,
+    );
+
+    expect(result.ok).toBe(false);
+    expect(result.message).toMatch(/Повторите через (29|30|31) с/);
+  });
+
   it('объясняет сеть и возможный CORS', async () => {
     const fetchImpl = vi.fn(async () => {
       throw new TypeError('Failed to fetch');

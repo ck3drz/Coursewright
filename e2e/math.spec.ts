@@ -20,6 +20,29 @@ test('импортированный курс рендерит формулы Ka
       '\\int_0^1 x^2\\,dx = \\frac{1}{3}.',
       '\\]',
     ].join('\n'),
+    quiz: {
+      pass_score: 80,
+      questions: [
+        {
+          prompt: 'Чему равно $1+1$?',
+          options: ['$1$', '$2$', '$3$'],
+          correct: 1,
+          explanation: 'Сумма двух единиц равна $2$.',
+        },
+        {
+          prompt: 'Чему равно $2 \\cdot 3$?',
+          options: ['$4$', '$5$', '$6$'],
+          correct: 2,
+          explanation: 'Дважды три равно $6$.',
+        },
+        {
+          prompt: 'Чему равно $4 - 4$?',
+          options: ['$0$', '$1$', '$2$'],
+          correct: 0,
+          explanation: 'Разность одинаковых чисел равна $0$.',
+        },
+      ],
+    },
   };
   const course = {
     schema: 'course-blueprint/v1',
@@ -42,4 +65,8 @@ test('импортированный курс рендерит формулы Ka
   await expect(article).not.toContainText('$a^2');
   await expect(article.locator('annotation').first()).toContainText('a^2 + b^2 = c^2');
   await expect(article.locator('annotation').nth(1)).toContainText('\\frac{-b');
+
+  const quiz = page.locator('section', { hasText: 'Тест по уроку' });
+  await expect(quiz.locator('.katex').first()).toBeVisible();
+  await expect(quiz).not.toContainText('$1+1$');
 });

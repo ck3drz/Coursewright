@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CourseBlueprint } from '../types';
 import { analyzeCourse } from '../lib/courseQuality';
-import { parseBlueprintText, type ParseResult } from '../lib/validate';
+import { MAX_IMPORT_TEXT, parseBlueprintText, type ParseResult } from '../lib/validate';
 import { formatMinutes } from '../lib/plan';
 import { plural } from '../lib/text';
 import {
@@ -54,15 +54,35 @@ export function ImportPanel({ demoJson, onImport }: ImportPanelProps) {
 
   async function readFile(file: File) {
     setFileError(null);
-    if (file.size > 2_000_000) {
-      setFileError('Файл больше 2 МБ — похоже, это не JSON курса.');
+    if (file.size > MAX_IMPORT_TEXT) {
+      setFileError(
+        `Файл больше ${MAX_IMPORT_TEXT.toLocaleString('ru-RU')} байт — похоже, это не JSON курса.`,
+      );
       return;
     }
     try {
-      setText(await file.text());
+      const content = await file.text();
+      if (content.length > MAX_IMPORT_TEXT) {
+        setFileError(
+          `JSON больше ${MAX_IMPORT_TEXT.toLocaleString('ru-RU')} символов — уменьшите курс или разбейте его на части.`,
+        );
+        return;
+      }
+      setText(content);
     } catch {
       setFileError('Не удалось прочитать файл.');
     }
+  }
+
+  function handleTextChange(value: string) {
+    if (value.length > MAX_IMPORT_TEXT) {
+      setFileError(
+        `JSON больше ${MAX_IMPORT_TEXT.toLocaleString('ru-RU')} символов — уменьшите курс или разбейте его на части.`,
+      );
+      return;
+    }
+    setFileError(null);
+    setText(value);
   }
 
   const status: 'empty' | 'valid' | 'invalid' = !result ? 'empty' : result.ok ? 'valid' : 'invalid';
@@ -130,7 +150,7 @@ export function ImportPanel({ demoJson, onImport }: ImportPanelProps) {
       >
         <textarea
           value={text}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => handleTextChange(event.target.value)}
           spellCheck={false}
           placeholder={PLACEHOLDER}
           aria-label="JSON курса"
@@ -166,7 +186,10 @@ export function ImportPanel({ demoJson, onImport }: ImportPanelProps) {
         />
         <button
           type="button"
-          onClick={() => setText(demoJson)}
+          onClick={() => {
+            setFileError(null);
+            setText(demoJson);
+          }}
           className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium transition hover:border-accent/50 hover:bg-accent-soft/60"
         >
           <CodeIcon className="h-3.5 w-3.5" />
@@ -175,7 +198,10 @@ export function ImportPanel({ demoJson, onImport }: ImportPanelProps) {
         {text && (
           <button
             type="button"
-            onClick={() => setText('')}
+            onClick={() => {
+              setFileError(null);
+              setText('');
+            }}
             className="inline-flex items-center gap-1 rounded-full px-2 py-1.5 text-xs text-muted transition hover:text-ink"
           >
             <CloseIcon className="h-3.5 w-3.5" />

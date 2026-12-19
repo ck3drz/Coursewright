@@ -59,10 +59,13 @@ export class AiApiError extends Error {
 }
 
 function retryAfterSeconds(response: Response): number | null {
-  const value = response.headers.get('retry-after');
+  const value = response.headers.get('retry-after')?.trim();
   if (!value) return null;
   const seconds = Number(value);
-  return Number.isFinite(seconds) ? seconds : null;
+  if (Number.isFinite(seconds)) return Math.max(0, Math.ceil(seconds));
+  const date = Date.parse(value);
+  if (Number.isNaN(date)) return null;
+  return Math.max(0, Math.ceil((date - Date.now()) / 1000));
 }
 
 async function responseError(response: Response, providerLabel: string): Promise<AiApiError> {
@@ -113,6 +116,7 @@ async function responseError(response: Response, providerLabel: string): Promise
     provider,
     providerLabel,
     code,
+    retryable: response.status === 408 || response.status === 429 || response.status >= 500,
   });
 }
 

@@ -6,6 +6,7 @@ import {
   forgetAiKey,
   loadAiSettings,
   resolvedModel,
+  saveAiSession,
   saveAiSettings,
 } from './aiSettings';
 
@@ -58,6 +59,21 @@ describe('aiSettings', () => {
     saveAiSettings({ ...defaultAiSettings(), apiKey: 'session-key', remember: false });
 
     expect(loadAiSettings().apiKey).toBe('session-key');
+  });
+
+  it('держит набранный ключ в памяти вкладки без запоминания', () => {
+    saveAiSession({
+      ...defaultAiSettings(),
+      provider: 'openai',
+      apiKey: 'typed-key',
+      remember: false,
+    });
+
+    expect(loadAiSettings()).toMatchObject({
+      provider: 'openai',
+      apiKey: 'typed-key',
+      remember: false,
+    });
   });
 
   it('сохраняет и загружает ключ при включённом запоминании', () => {
@@ -179,6 +195,24 @@ describe('aiSettings', () => {
     expect(stored.model).toBe('gpt-4.1-mini');
     expect(stored.remember).toBe(true);
     expect(loadAiSettings(storage).apiKey).toBe('');
+    expect(loadAiSettings().apiKey).toBe('');
+  });
+
+  it('удаляет старый ключ OpenRouter даже при повреждённых новых настройках', () => {
+    const storage = memoryStorage({
+      'coursewright/ai/v1': '{не json',
+      'coursewright/openrouter/v1': JSON.stringify({
+        apiKey: 'sk-old',
+        model: 'test/model',
+        remember: true,
+      }),
+    });
+    saveAiSession({ ...defaultAiSettings(), apiKey: 'tab-key' });
+
+    forgetAiKey(storage);
+
+    expect(storage.values.has('coursewright/ai/v1')).toBe(false);
+    expect(storage.values.has('coursewright/openrouter/v1')).toBe(false);
     expect(loadAiSettings().apiKey).toBe('');
   });
 });

@@ -14,6 +14,7 @@ import {
   forgetAiKey,
   loadAiSettings,
   resolvedModel,
+  saveAiSession,
   saveAiSettings,
   type AiSettings,
 } from '../lib/aiSettings';
@@ -137,7 +138,10 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
   }
 
   function handleKeyChange(value: string) {
-    setSettings((prev) => ({ ...prev, apiKey: value }));
+    const next = { ...settings, apiKey: value };
+    setSettings(next);
+    // Ключ переживает переход на страницу урока, даже если поле не успело потерять фокус.
+    saveAiSession(next);
     setCheckResult(null);
     if (value.trim()) setProviderHint('');
   }
@@ -480,9 +484,10 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
                 <input
                   type="url"
                   value={settings.baseUrl}
-                  onChange={(event) =>
-                    setSettings((prev) => ({ ...prev, baseUrl: event.target.value }))
-                  }
+                  onChange={(event) => {
+                    setSettings((prev) => ({ ...prev, baseUrl: event.target.value }));
+                    setCheckResult(null);
+                  }}
                   onBlur={(event) =>
                     saveAiSettings({ ...settings, baseUrl: event.currentTarget.value })
                   }
@@ -558,9 +563,10 @@ export function AiGenerateView({ onImport }: AiGenerateViewProps) {
                 type="text"
                 list="ai-models"
                 value={settings.model}
-                onChange={(event) =>
-                  setSettings((prev) => ({ ...prev, model: event.target.value }))
-                }
+                onChange={(event) => {
+                  setSettings((prev) => ({ ...prev, model: event.target.value }));
+                  setCheckResult(null);
+                }}
                 onBlur={(event) =>
                   saveAiSettings({ ...settings, model: event.currentTarget.value })
                 }

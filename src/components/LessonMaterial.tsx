@@ -9,6 +9,7 @@ import {
   forgetAiKey,
   loadAiSettings,
   resolvedModel,
+  saveAiSession,
   saveAiSettings,
   type AiSettings,
 } from '../lib/aiSettings';
@@ -125,7 +126,10 @@ export function LessonMaterial({
   }
 
   function handleKeyChange(value: string) {
-    setAiSettings((prev) => ({ ...prev, apiKey: value }));
+    const next = { ...aiSettings, apiKey: value };
+    setAiSettings(next);
+    // Ключ переживает переход на другой урок, даже если поле не успело потерять фокус.
+    saveAiSession(next);
     if (value.trim()) setProviderHint('');
   }
 

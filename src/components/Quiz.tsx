@@ -1,23 +1,7 @@
 import { useId, useState } from 'react';
 import type { Quiz as QuizData, QuizResult } from '../types';
+import { renderInlineMarkdown } from '../lib/markdown';
 import { CheckIcon, ArrowRightIcon } from './Icons';
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
-function inlineHtml(text: string): string {
-  return escapeHtml(text)
-    .replace(
-      /`([^`]+)`/g,
-      '<code class="rounded bg-paper px-1 py-0.5 font-mono text-[0.9em]">$1</code>',
-    )
-    .replace(/\*\*([^*]+)\*\*/g, '<strong class="font-semibold">$1</strong>');
-}
 
 interface QuizProps {
   quiz: QuizData;
@@ -80,7 +64,9 @@ export function Quiz({ quiz, result, onComplete }: QuizProps) {
             <fieldset key={`${id}-${questionIndex}`} className="min-w-0 border-t border-line pt-5 first:border-0 first:pt-0">
               <legend className="w-full text-sm font-medium leading-relaxed text-ink">
                 <span className="mr-1.5 tabular-nums text-muted">{questionIndex + 1}.</span>
-                <span dangerouslySetInnerHTML={{ __html: inlineHtml(question.prompt) }} />
+                <span
+                  dangerouslySetInnerHTML={{ __html: renderInlineMarkdown(question.prompt) }}
+                />
               </legend>
 
               <div className="mt-3 space-y-2">
@@ -114,7 +100,10 @@ export function Quiz({ quiz, result, onComplete }: QuizProps) {
                         }
                         className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-accent)]"
                       />
-                      <span className="min-w-0 flex-1 leading-relaxed">{option}</span>
+                      <span
+                        className="min-w-0 flex-1 leading-relaxed"
+                        dangerouslySetInnerHTML={{ __html: renderInlineMarkdown(option) }}
+                      />
                       {isCorrect && <CheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-accent" />}
                     </label>
                   );
@@ -124,7 +113,9 @@ export function Quiz({ quiz, result, onComplete }: QuizProps) {
               {checked && question.explanation && (
                 <p
                   className="mt-2.5 rounded-lg bg-paper/70 px-3 py-2 text-xs leading-relaxed text-muted"
-                  dangerouslySetInnerHTML={{ __html: inlineHtml(question.explanation) }}
+                  dangerouslySetInnerHTML={{
+                    __html: renderInlineMarkdown(question.explanation),
+                  }}
                 />
               )}
             </fieldset>

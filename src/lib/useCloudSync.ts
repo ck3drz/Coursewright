@@ -45,6 +45,7 @@ export function useCloudSync(
   const generationRef = useRef(0);
   const inFlightRef = useRef(false);
   const rerunRef = useRef(false);
+  const pendingResolutionsRef = useRef<ConflictResolutions | null>(null);
   const requestSyncRef = useRef<(resolutions?: ConflictResolutions) => void>(() => {});
 
   stateRef.current = state;
@@ -53,21 +54,26 @@ export function useCloudSync(
   conflictsRef.current = conflicts;
   choicesRef.current = choices;
 
-  const requestSync = useCallback((resolutions: ConflictResolutions = {}) => {
+  const requestSync = useCallback((resolutions?: ConflictResolutions) => {
     if (inFlightRef.current) {
+      // Выбор пользователя в окне конфликтов нельзя терять, если в этот момент
+      // уже идёт фоновая синхронизация: запомним его до следующего круга.
+      if (resolutions) pendingResolutionsRef.current = resolutions;
       rerunRef.current = true;
       return;
     }
 
     inFlightRef.current = true;
     void (async () => {
-      let nextResolutions = resolutions;
+      let nextResolutions = resolutions ?? {};
+      let activeGeneration = generationRef.current;
       try {
         do {
           rerunRef.current = false;
           const currentUserId = userIdRef.current;
           if (!currentUserId || !readyRef.current) break;
           const generation = generationRef.current;
+          activeGeneration = generation;
           setStatus('syncing');
           setError(null);
           const outcome = await syncAccountState(
@@ -75,7 +81,8 @@ export function useCloudSync(
             stateRef.current,
             nextResolutions,
           );
-          nextResolutions = {};
+          nextResolutions = pendingResolutionsRef.current ?? {};
+          pendingResolutionsRef.current = null;
           if (generation !== generationRef.current) continue;
 
           setConflicts(outcome.conflicts);
@@ -93,11 +100,21 @@ export function useCloudSync(
           }
         } while (rerunRef.current);
       } catch (cause) {
-        const message = cause instanceof Error ? cause.message : String(cause);
-        setError(message);
-        setStatus('error');
+        // Ошибка старого запроса не должна показываться уже другому пользователю.
+        if (activeGeneration === generationRef.current) {
+          const message = cause instanceof Error ? cause.message : String(cause);
+          setError(message);
+          setStatus('error');
+        }
       } finally {
         inFlightRef.current = false;
+        // Запрос, который пришёл во время синхронизации, мог потеряться при ошибке.
+        if (rerunRef.current) {
+          rerunRef.current = false;
+          const queued = pendingResolutionsRef.current ?? undefined;
+          pendingResolutionsRef.current = null;
+          requestSyncRef.current(queued);
+        }
       }
     })();
   }, [setState]);
@@ -106,6 +123,7 @@ export function useCloudSync(
 
   useEffect(() => {
     generationRef.current += 1;
+    pendingResolutionsRef.current = null;
     setStatus('idle');
     setError(null);
     setConflicts([]);

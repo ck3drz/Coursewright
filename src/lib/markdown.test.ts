@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { renderMarkdown } from './markdown';
+import { renderInlineMarkdown, renderMarkdown } from './markdown';
 
 describe('renderMarkdown: формулы', () => {
   it('рендерит inline-формулу в $...$', () => {
@@ -35,6 +35,37 @@ describe('renderMarkdown: формулы', () => {
     expect(html).not.toContain('class="katex"');
   });
 
+  it('оставляет цены текстом, даже если рядом есть формула', () => {
+    const html = renderMarkdown(
+      'Цена $5, а формула $x^2$ важна; от $10 до $20 — тоже.',
+    );
+    expect(html).toContain('$5');
+    expect(html).toContain('$10');
+    expect(html).toContain('$20');
+    expect(html).toContain('class="katex"');
+    expect(html).not.toContain('katex-error');
+    expect(html).toContain('важна');
+  });
+
+  it('рендерит формулы в скобках, кавычках и перед точкой с запятой', () => {
+    for (const markdown of [
+      'Формула ($x^2$) важна.',
+      'Формула «$x^2$» важна.',
+      'Формула $x^2$; далее текст.',
+    ]) {
+      const html = renderMarkdown(markdown);
+      expect(html).toContain('class="katex"');
+      expect(html).not.toContain('$x^2$');
+    }
+  });
+
+  it('рендерит инлайн-разметку теста без абзаца и санитизирует HTML', () => {
+    const html = renderInlineMarkdown('Чему равно $x^2$? <img src=x onerror=alert(1)>');
+    expect(html).toContain('class="katex"');
+    expect(html).not.toContain('<p>');
+    expect(html).not.toContain('onerror');
+  });
+
   it('не трогает формулы в inline-коде и блоках кода', () => {
     const inline = renderMarkdown('Код `$x^2$` и `\\(y\\)` без формул.');
     expect(inline).not.toContain('class="katex"');
@@ -64,5 +95,25 @@ describe('renderMarkdown: формулы', () => {
     expect(links[0]).toContain('href="https://example.com"');
     expect(links[0]).toContain('target="_blank"');
     expect(links[0]).toContain('rel="noopener noreferrer"');
+  });
+
+  it('оставляет внутренние hash-ссылки в приложении, а внешние открывает в новой вкладке', () => {
+    const html = renderMarkdown('[урок](#/course/abc/lesson/0/0) и [сайт](https://example.com)');
+    const links = html.match(/<a\b[^>]*>/g) ?? [];
+    expect(links).toHaveLength(2);
+    expect(links[0]).toContain('href="#/course/abc/lesson/0/0"');
+    expect(links[0]).not.toContain('target="_blank"');
+    expect(links[1]).toContain('href="https://example.com"');
+    expect(links[1]).toContain('target="_blank"');
+    expect(links[1]).toContain('rel="noopener noreferrer"');
+  });
+
+  it('не застревает на длинном тексте с множеством знаков $', () => {
+    const prices = 'Цена $5, '.repeat(4_000);
+    const dollars = '$'.repeat(10_000);
+    const html = renderMarkdown(`${prices}\n\n${dollars}\n\nФормула $x^2$.`);
+    expect(html).toContain('$5');
+    expect(html).toContain('class="katex"');
+    expect(html).not.toContain('katex-error');
   });
 });

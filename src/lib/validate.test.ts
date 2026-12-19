@@ -133,4 +133,61 @@ describe('parseBlueprintText', () => {
       expect(result.warnings.join(' ')).toMatch(/нет вопросов/);
     }
   });
+
+  it('отклоняет слишком длинный адрес ссылки', () => {
+    const course = structuredClone(demoBlueprint);
+    course.modules[0].lessons[0].resources = [
+      { title: 'Документация', url: `https://example.com/${'a'.repeat(2048)}` },
+    ];
+
+    const result = validateBlueprint(course);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.issues[0].path).toBe('modules[0].lessons[0].resources[0].url');
+      expect(result.issues[0].message).toMatch(/Слишком длинный адрес/);
+    }
+  });
+
+  it('отклоняет курс с чрезмерным общим объёмом материалов', () => {
+    const course = structuredClone(demoBlueprint);
+    const template = course.modules[0].lessons[0];
+    course.modules = [
+      {
+        title: 'Модуль',
+        lessons: Array.from({ length: 21 }, (_, index) => ({
+          ...template,
+          title: `Урок ${index + 1}`,
+          content: 'а'.repeat(50_000),
+          resources: [],
+        })),
+      },
+    ];
+
+    const result = validateBlueprint(course);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.issues.some((issue) => /общий объём/.test(issue.message))).toBe(true);
+    }
+  });
+
+  it('отклоняет слишком большой JSON до разбора', () => {
+    const result = parseBlueprintText(' '.repeat(2_000_001));
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.issues[0].message).toMatch(/Слишком большой JSON/);
+    }
+  });
+
+  it('не портит кавычки и запятые внутри строк при починке JSON', () => {
+    const course = structuredClone(demoBlueprint);
+    const content = 'Текст с “кавычками”, и ,} внутри строки.';
+    course.modules[0].lessons[0].content = content;
+    const broken = JSON.stringify(course, null, 2).replace(/\n}$/, ',\n}');
+
+    const result = parseBlueprintText(broken);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.course.modules[0].lessons[0].content).toBe(content);
+    }
+  });
 });
