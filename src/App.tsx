@@ -3,6 +3,8 @@ import type { AppState, Course, CourseBlueprint, Route, CourseTerm } from './typ
 import { createCourse, emptyProgress, loadState, saveState, touchCourse } from './lib/store';
 import { accountStateKey, loadAccountState } from './lib/syncStorage';
 import { useCloudSync } from './lib/useCloudSync';
+import { deriveIndicator } from './lib/syncIndicator';
+import { useOnline } from './lib/useOnline';
 import type { LessonPatch } from './lib/lessonMaterial';
 import { scheduleKey } from './lib/schedule';
 import { AUTH_ERROR_KEY, describeAuthError, readAuthError } from './lib/auth';
@@ -105,6 +107,23 @@ export default function App() {
     setState,
     accountReady && localStorageError === null,
   );
+
+  const online = useOnline();
+  const indicator = deriveIndicator({
+    signedIn: Boolean(auth.user),
+    online,
+    status: sync.status,
+    lastSyncedAt: sync.lastSyncedAt,
+  });
+  function downloadBackup() {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `pointer-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
   const pwa = usePwaUpdate();
 
   useEffect(() => {
@@ -416,11 +435,21 @@ export default function App() {
             onToggle={() => setSidebarCollapsed((value) => !value)}
           />
           <div className="lg:hidden">
-            <Header route={route} user={auth.user} authEnabled={auth.configured} />
+            <Header
+          route={route}
+          user={auth.user}
+          authEnabled={auth.configured}
+          sync={{ indicator, onRetry: sync.retry, onBackup: downloadBackup }}
+        />
           </div>
         </>
       ) : (
-        <Header route={route} user={auth.user} authEnabled={auth.configured} />
+        <Header
+          route={route}
+          user={auth.user}
+          authEnabled={auth.configured}
+          sync={{ indicator, onRetry: sync.retry, onBackup: downloadBackup }}
+        />
       )}
 
       <main className="flex-1">
