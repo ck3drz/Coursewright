@@ -170,7 +170,25 @@ pwsh -ExecutionPolicy Bypass -File .\start.ps1
 .\start.ps1 -Dev              # Vite dev-сервер с горячей перезагрузкой
 .\start.ps1 -Port 8080        # другой порт
 .\start.ps1 -NoBrowser        # не открывать браузер
+.\start.ps1 -Check            # тесты, типы, сборка и CSP/PWA без запуска сервера
 ```
+
+### Локальная проверка перед PR
+
+Одна команда запускает то же, что CI, и работает на Windows, macOS и Linux:
+
+```bash
+pnpm verify        # unit-тесты, tsc, production-сборка, check:hosting
+pnpm verify:full   # то же + браузерные тесты Playwright
+```
+
+Перед первым `verify:full` один раз установите Chromium:
+
+```bash
+pnpm exec playwright install chromium
+```
+
+На Windows `verify` и `verify:full` доступны и через лаунчер: `.\start.ps1 -Check` и `.\start.ps1 -Check -E2E`. Скрипт `scripts/verify.mjs` запускает локальные бинарники из `node_modules` напрямую, поэтому работает и без `pnpm` в `PATH` (`node scripts/verify.mjs --e2e`). После первого `pnpm install` и установки Chromium проверки проходят без сети; живые запросы к Supabase и AI-провайдерам в них не входят и по-прежнему требуют реальные ключи.
 
 ### Вручную
 
@@ -294,7 +312,7 @@ Coursewright собирается в статический `dist`: бэкенд
 2. Синхронизация и публичная ссылка на курс.
 3. «Починить файл»: отправка битого JSON в модель с просьбой исправить по схеме.
 4. Импорт из PDF, Markdown и YouTube-плейлистов.
-5. E2E-тесты на Playwright и CI.
+5. Локальный Supabase через Docker для проверки входа и синхронизации без облака.
 
 ---
 

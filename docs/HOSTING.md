@@ -6,9 +6,10 @@ Coursewright — статическое SPA: гостевое состояние
 
 ```bash
 pnpm install --frozen-lockfile
-pnpm test
-pnpm build
+pnpm verify
 ```
+
+`pnpm verify` запускает unit-тесты, проверку типов, production-сборку и `pnpm check:hosting`; `pnpm verify:full` добавляет браузерные тесты Playwright (перед первым запуском: `pnpm exec playwright install chromium`).
 
 После сборки в `dist/` лежат `index.html`, хэшированные файлы в `assets/`, `favicon.svg`, `robots.txt`, `schema/`, PWA-файлы (`manifest.webmanifest`, `sw.js`, `pwa-*.png`, `apple-touch-icon-180x180.png`) и файлы заголовков. Каталог `dist/` в git не хранится.
 
@@ -20,7 +21,7 @@ pnpm build
 - `vercel.json` — сборка, кэш и заголовки безопасности для Vercel;
 - `public/_headers` — те же заголовки для Netlify и Cloudflare Pages;
 - meta CSP в production-сборке (`vite.config.ts`) — замена заголовкам на GitHub Pages;
-- `.github/workflows/ci.yml` — тесты, сборка и `pnpm check:hosting` (сверка CSP) на push и pull request;
+- `.github/workflows/ci.yml` — `pnpm verify:full` (тесты, типы, сборка, `check:hosting` и Playwright) на push и pull request;
 - `.github/workflows/deploy-pages.yml` — публикация на GitHub Pages.
 
 Проверить, что политики безопасности в `public/_headers`, `vercel.json` и meta-теге собранной страницы не разъехались:
