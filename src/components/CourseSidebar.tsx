@@ -175,8 +175,8 @@ export function CourseSidebar({
         className="fixed inset-y-0 left-0 z-40 hidden w-16 flex-col items-center gap-5 overflow-hidden border-r border-line bg-paper/95 py-5 lg:flex"
         aria-label="Боковое меню свёрнуто"
       >
-        <a href="#/" aria-label="Coursewright — на главную">
-          <Logo className="h-7 w-7" />
+        <a href="#/" aria-label="поинтер — на главную">
+          <Logo variant="mark" className="text-xl leading-none" />
         </a>
         <button
           type="button"
@@ -227,9 +227,8 @@ export function CourseSidebar({
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-72 flex-col overflow-hidden border-r border-line bg-paper/95 px-5 py-6 lg:flex">
       <div className="shrink-0">
         <div className="flex items-start justify-between gap-3">
-          <a href="#/" className="flex items-center gap-3" aria-label="Coursewright — на главную">
-            <Logo className="h-8 w-8" />
-            <span className="font-display text-[1.2rem] leading-none tracking-tight text-ink">Coursewright</span>
+          <a href="#/" className="flex items-center" aria-label="поинтер — на главную">
+            <Logo />
           </a>
           <button
             type="button"

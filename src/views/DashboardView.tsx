@@ -50,6 +50,12 @@ export function DashboardView({ courses, progress, onDelete }: DashboardViewProp
           </p>
         </div>
         <a
+          href="#/ai"
+          className="inline-flex items-center gap-2 rounded-lg border border-line bg-surface px-4 py-2.5 text-sm font-medium text-ink transition hover:border-accent/40"
+        >
+          AI-генерация
+        </a>
+        <a
           href="#/import"
           className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-on-accent transition hover:bg-accent-strong"
         >
@@ -124,7 +130,7 @@ export function DashboardView({ courses, progress, onDelete }: DashboardViewProp
             <h2 className="mt-1 font-display text-2xl tracking-tight">Все курсы</h2>
           </div>
           <a href="#/import" className="text-sm font-medium text-accent hover:underline">
-            + Добавить
+            + Добавить курс
           </a>
         </div>
 

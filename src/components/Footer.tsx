@@ -5,9 +5,9 @@ export function Footer() {
     <footer className="mt-20 border-t border-line bg-paper">
       <div className="mx-auto flex max-w-6xl flex-col gap-4 px-5 py-8 sm:flex-row sm:items-center sm:justify-between sm:px-8">
         <div className="flex items-center gap-3">
-          <Logo className="h-7 w-7" />
+          <Logo />
           <div className="text-sm">
-            <p className="font-display text-base leading-tight">Coursewright</p>
+            <p className="font-display text-base leading-tight">поинтер</p>
             <p className="text-xs text-muted">План из нейросети становится курсом</p>
           </div>
         </div>

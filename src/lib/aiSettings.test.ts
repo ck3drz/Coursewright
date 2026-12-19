@@ -43,7 +43,7 @@ describe('aiSettings', () => {
       storage,
     );
 
-    const stored = JSON.parse(storage.values.get('coursewright/ai/v1') ?? '{}') as Record<
+    const stored = JSON.parse(storage.values.get('pointer/ai/v1') ?? '{}') as Record<
       string,
       unknown
     >;
@@ -111,12 +111,12 @@ describe('aiSettings', () => {
 
     saveAiSettings(loaded, storage);
     expect(storage.values.has('coursewright/openrouter/v1')).toBe(false);
-    expect(storage.values.has('coursewright/ai/v1')).toBe(true);
+    expect(storage.values.has('pointer/ai/v1')).toBe(true);
   });
 
   it('заменяет удалённую из OpenRouter модель на актуальную', () => {
     const storage = memoryStorage({
-      'coursewright/ai/v1': JSON.stringify({
+      'pointer/ai/v1': JSON.stringify({
         provider: 'openrouter',
         apiKey: 'secret',
         model: 'google/gemini-2.0-flash-exp:free',
@@ -132,7 +132,7 @@ describe('aiSettings', () => {
 
   it('не теряет адрес своего сервера и не подставляет чужую модель', () => {
     const storage = memoryStorage({
-      'coursewright/ai/v1': JSON.stringify({
+      'pointer/ai/v1': JSON.stringify({
         provider: 'custom',
         baseUrl: 'https://llm.example.com/v1',
         model: 'qwen3:8b',
@@ -148,7 +148,7 @@ describe('aiSettings', () => {
   });
 
   it('возвращает настройки по умолчанию для битых данных', () => {
-    const storage = memoryStorage({ 'coursewright/ai/v1': '{не json' });
+    const storage = memoryStorage({ 'pointer/ai/v1': '{не json' });
 
     expect(loadAiSettings(storage)).toEqual(defaultAiSettings());
   });
@@ -165,7 +165,7 @@ describe('aiSettings', () => {
 
     saveAiSettings({ ...defaultAiSettings(), apiKey: 'secret', remember: false }, storage);
 
-    const stored = JSON.parse(storage.values.get('coursewright/ai/v1') ?? '{}') as Record<
+    const stored = JSON.parse(storage.values.get('pointer/ai/v1') ?? '{}') as Record<
       string,
       unknown
     >;
@@ -186,7 +186,7 @@ describe('aiSettings', () => {
 
     forgetAiKey(storage);
 
-    const stored = JSON.parse(storage.values.get('coursewright/ai/v1') ?? '{}') as Record<
+    const stored = JSON.parse(storage.values.get('pointer/ai/v1') ?? '{}') as Record<
       string,
       unknown
     >;
@@ -200,7 +200,7 @@ describe('aiSettings', () => {
 
   it('удаляет старый ключ OpenRouter даже при повреждённых новых настройках', () => {
     const storage = memoryStorage({
-      'coursewright/ai/v1': '{не json',
+      'pointer/ai/v1': '{не json',
       'coursewright/openrouter/v1': JSON.stringify({
         apiKey: 'sk-old',
         model: 'test/model',
@@ -211,7 +211,7 @@ describe('aiSettings', () => {
 
     forgetAiKey(storage);
 
-    expect(storage.values.has('coursewright/ai/v1')).toBe(false);
+    expect(storage.values.has('pointer/ai/v1')).toBe(false);
     expect(storage.values.has('coursewright/openrouter/v1')).toBe(false);
     expect(loadAiSettings().apiKey).toBe('');
   });

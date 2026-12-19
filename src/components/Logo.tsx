@@ -1,22 +1,22 @@
 interface LogoProps {
   className?: string;
+  /** wordmark — «*поинтер» целиком; mark — только звёздочка для узких мест. */
+  variant?: 'wordmark' | 'mark';
 }
 
-export function Logo({ className = 'h-7 w-7' }: LogoProps) {
+/** Логотип «*поинтер»: звёздочка как `*ptr` в коде, слово в Unbounded. */
+export function Logo({ className = '', variant = 'wordmark' }: LogoProps) {
+  if (variant === 'mark') {
+    return (
+      <span aria-hidden="true" className={`text-accent ${className}`} style={{ fontFamily: 'var(--font-logo)' }}>
+        *
+      </span>
+    );
+  }
   return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      className={`shrink-0 text-accent ${className}`}
-      aria-hidden="true"
-    >
-      <path
-        d="M3 17H9V12H14V7H19"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
+    <span className={`inline-flex items-baseline text-ink ${className}`} style={{ fontFamily: 'var(--font-logo)' }}>
+      <span aria-hidden="true" className="mr-px text-accent">*</span>
+      <span className="text-[17px] font-medium tracking-tight">поинтер</span>
+    </span>
   );
 }

@@ -66,7 +66,7 @@ test('проверка подключения, подсказка при сме�
   await expect(page.getByRole('button', { name: 'Забыть ключ' })).toHaveCount(0);
 
   const stored = await page.evaluate(
-    () => JSON.parse(localStorage.getItem('coursewright/ai/v1') ?? '{}') as Record<string, unknown>,
+    () => JSON.parse(localStorage.getItem('pointer/ai/v1') ?? '{}') as Record<string, unknown>,
   );
   expect(stored.apiKey).toBeUndefined();
   expect(stored.provider).toBe('openai');

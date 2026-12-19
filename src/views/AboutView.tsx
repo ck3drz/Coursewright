@@ -66,11 +66,11 @@ export function AboutView() {
 
       <header className="mt-8">
         <div className="flex items-center gap-3">
-          <Logo className="h-10 w-10" />
+          <Logo />
           <div>
             <p className="text-[10px] text-muted">О проекте · v0.1.0</p>
             <h1 className="mt-1 font-display text-4xl leading-none tracking-tight sm:text-5xl">
-              Coursewright
+              поинтер
             </h1>
           </div>
         </div>
@@ -117,7 +117,7 @@ export function AboutView() {
             слишком тяжёлая для личного трека.
           </p>
           <p>
-            Coursewright занимает промежуточное место: принимает план от любой модели в открытом
+            поинтер занимает промежуточное место: принимает план от любой модели в открытом
             JSON-формате и превращает его в лёгкий личный курс. Ценность не в «ещё одной нейросети»,
             а в структуре, следующем шаге и возвращаемости.
           </p>

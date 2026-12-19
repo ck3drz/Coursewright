@@ -2,7 +2,7 @@ import type { StorageLike } from './store';
 
 export type ThemeName = 'light' | 'dark';
 
-export const THEME_STORAGE_KEY = 'coursewright/theme/v1';
+export const THEME_STORAGE_KEY = 'pointer/theme/v1';
 
 export function parseTheme(raw: string | null): ThemeName | null {
   return raw === 'light' || raw === 'dark' ? raw : null;

@@ -1,6 +1,6 @@
 import type { StorageLike } from './store';
 
-export const PWA_SESSION_KEY = 'coursewright/pwa/session';
+export const PWA_SESSION_KEY = 'pointer/pwa/session';
 
 export function isStandalone(displayMode: string, navigatorStandalone = false): boolean {
   return displayMode === 'standalone' || navigatorStandalone;

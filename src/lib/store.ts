@@ -1,6 +1,6 @@
 import type { AppState, Course, CourseBlueprint, CourseProgress, CourseTerm, CustomBlock, Quiz, QuizResult } from '../types';
 
-export const STORAGE_KEY = 'coursewright/state/v1';
+export const STORAGE_KEY = 'pointer/state/v1';
 
 export interface StorageLike {
   getItem(key: string): string | null;
