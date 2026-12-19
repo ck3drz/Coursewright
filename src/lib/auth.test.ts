@@ -134,8 +134,8 @@ describe('validatePassword', () => {
 
 describe('authRedirectTo', () => {
   it('сохраняет подпапку GitHub Pages', () => {
-    expect(authRedirectTo('https://user.github.io', '/Coursewright/')).toBe(
-      'https://user.github.io/Coursewright/',
+    expect(authRedirectTo('https://user.github.io', '/Pointer/')).toBe(
+      'https://user.github.io/Pointer/',
     );
   });
 
@@ -213,7 +213,7 @@ describe('parseLoginLink', () => {
   });
 
   it('находит ссылку в тексте письма', () => {
-    const letter = `Здравствуйте!\n\nВойдите в Coursewright: ${verifyLink}\n\nЕсли вы не запрашивали вход, просто проигнорируйте письмо.`;
+    const letter = `Здравствуйте!\n\nВойдите в поинтер: ${verifyLink}\n\nЕсли вы не запрашивали вход, просто проигнорируйте письмо.`;
     expect(parseLoginLink(letter)).toEqual({
       kind: 'otp',
       tokenHash: 'abc123',

@@ -48,5 +48,5 @@ createServer(async (request, response) => {
     response.writeHead(500).end('Internal error');
   }
 }).listen(port, '127.0.0.1', () => {
-  console.log(`Coursewright: http://127.0.0.1:${port}`);
+  console.log(`поинтер: http://127.0.0.1:${port}`);
 });

@@ -90,7 +90,7 @@ export function AboutView() {
             <ArrowRightIcon className="h-4 w-4" />
           </a>
           <a
-            href="https://github.com/ck3drz/Coursewright"
+            href="https://github.com/ck3drz/Pointer"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-2 rounded-lg border border-line bg-surface px-4 py-2.5 text-sm font-medium transition hover:border-accent/40 hover:bg-accent-soft/50"

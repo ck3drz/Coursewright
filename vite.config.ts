@@ -27,7 +27,7 @@ const CSP_MARKER = 'http-equiv="Content-Security-Policy"';
 // Соцсети читают og:image только по абсолютному адресу, а сборка живёт по
 // относительному base. Адрес берём из VITE_SITE_URL, иначе считаем, что это
 // GitHub Pages — там проект хостится по умолчанию.
-const DEFAULT_SITE_URL = 'https://ck3drz.github.io/Coursewright/';
+const DEFAULT_SITE_URL = 'https://ck3drz.github.io/Pointer/';
 
 function resolveSiteUrl(value?: string): string {
   const raw = (value ?? '').trim() || DEFAULT_SITE_URL;
@@ -36,7 +36,7 @@ function resolveSiteUrl(value?: string): string {
 
 function siteUrlPlugin(siteUrl: string): Plugin {
   return {
-    name: 'coursewright-site-url',
+    name: 'pointer-site-url',
     transformIndexHtml(html) {
       return html.replaceAll('__SITE_URL__', siteUrl);
     },
@@ -47,7 +47,7 @@ function siteUrlPlugin(siteUrl: string): Plugin {
 // preamble для Fast Refresh, и script-src 'self' заблокировал бы его.
 function cspMetaPlugin(): Plugin {
   return {
-    name: 'coursewright-csp-meta',
+    name: 'pointer-csp-meta',
     apply: 'build',
     transformIndexHtml(html) {
       if (html.includes(CSP_MARKER)) return html;
@@ -88,7 +88,7 @@ export default defineConfig(({ mode }) => {
           scope: './',
           display: 'standalone',
           background_color: '#fafaf8',
-          theme_color: '#2f5b3d',
+          theme_color: '#2a4d8f',
           icons: [
             { src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },
             { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
