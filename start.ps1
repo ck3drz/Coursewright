@@ -6,6 +6,7 @@
     Проверяет Node.js, при необходимости ставит зависимости, собирает проект
     и поднимает статический сервер. По умолчанию открывает браузер.
     С флагом -Dev запускает Vite dev-сервер вместо production-сборки.
+    С флагом -Check запускает те же проверки, что и pnpm verify, и выходит.
 
 .PARAMETER Port
     Порт для приложения. По умолчанию 4173.
@@ -15,6 +16,12 @@
 
 .PARAMETER NoBrowser
     Не открывать браузер.
+
+.PARAMETER Check
+    Запустить проверки как в CI (тесты, типы, сборка, CSP/PWA) и выйти.
+
+.PARAMETER E2E
+    Вместе с -Check: дополнительно запустить браузерные тесты Playwright.
 
 .PARAMETER Help
     Показать эту справку.
@@ -27,12 +34,20 @@
 
 .EXAMPLE
     pwsh -ExecutionPolicy Bypass -File .\start.ps1 -NoBrowser
+
+.EXAMPLE
+    pwsh -ExecutionPolicy Bypass -File .\start.ps1 -Check
+
+.EXAMPLE
+    pwsh -ExecutionPolicy Bypass -File .\start.ps1 -Check -E2E
 #>
 [CmdletBinding()]
 param(
     [int]$Port = 4173,
     [switch]$Dev,
     [switch]$NoBrowser,
+    [switch]$Check,
+    [switch]$E2E,
     [switch]$Help
 )
 
@@ -41,6 +56,11 @@ $ErrorActionPreference = 'Stop'
 if ($Help) {
     Get-Help $PSCommandPath -Detailed
     exit 0
+}
+
+if ($E2E -and -not $Check) {
+    Write-Host 'Ошибка: флаг -E2E используется вместе с -Check.' -ForegroundColor Red
+    exit 1
 }
 
 function Write-Step([string]$Message) {
@@ -82,13 +102,15 @@ if (-not $node) {
     if (Test-Path $candidate) { $node = $candidate }
 }
 if (-not $node) {
-    Fail 'Node.js не найден. Установите Node.js 20+ или добавьте его в PATH.'
+    Fail 'Node.js не найден. Установите Node.js 22.12+ или добавьте его в PATH.'
 }
 
 $nodeVersion = (& $node -v).Trim()
-$nodeMajor = [int]($nodeVersion.TrimStart('v').Split('.')[0])
-if ($nodeMajor -lt 20) {
-    Fail "Нужен Node.js 20+, найден $nodeVersion."
+$versionParts = $nodeVersion.TrimStart('v').Split('.')
+$nodeMajor = [int]$versionParts[0]
+$nodeMinor = [int]($versionParts[1] -replace '[^0-9].*$', '')
+if ($nodeMajor -lt 22 -or ($nodeMajor -eq 22 -and $nodeMinor -lt 12)) {
+    Fail "Нужен Node.js 22.12+, найден $nodeVersion."
 }
 Write-Step "Node.js $nodeVersion"
 
@@ -108,6 +130,14 @@ if (-not (Test-Path $vite)) {
         Fail 'Не найден pnpm/npm. Установите pnpm или npm и повторите запуск.'
     }
     if ($LASTEXITCODE -ne 0) { Fail "Установка зависимостей завершилась с кодом $LASTEXITCODE." }
+}
+
+if ($Check) {
+    Write-Step 'Запускаю проверки'
+    $verifyArgs = @((Join-Path $root 'scripts\verify.mjs'))
+    if ($E2E) { $verifyArgs += '--e2e' }
+    & $node @verifyArgs
+    exit $LASTEXITCODE
 }
 
 # Если порт занят, проверяем, не запущен ли уже Coursewright.
@@ -155,7 +185,10 @@ if ($Dev) {
     exit $LASTEXITCODE
 }
 
-Write-Step 'Собираю production-сборку'
+Write-Step 'Проверяю типы и собираю production-сборку'
+$tsc = Join-Path $root 'node_modules\typescript\bin\tsc'
+& $node $tsc --noEmit
+if ($LASTEXITCODE -ne 0) { Fail "Проверка типов завершилась с кодом $LASTEXITCODE." }
 & $node $vite build
 if ($LASTEXITCODE -ne 0) { Fail "Сборка завершилась с кодом $LASTEXITCODE." }
 

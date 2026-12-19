@@ -15,7 +15,9 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "serve": "node scripts/serve.mjs",
-    "check:hosting": "node scripts/check-hosting.mjs"
+    "check:hosting": "node scripts/check-hosting.mjs",
+    "verify": "node scripts/verify.mjs",
+    "verify:full": "node scripts/verify.mjs --e2e"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",

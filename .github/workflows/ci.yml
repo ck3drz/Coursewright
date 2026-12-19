@@ -49,20 +49,11 @@ jobs:
           # Ключ по версии Playwright: после обновления пакета браузер скачается заново.
           key: ${{ runner.os }}-playwright-${{ steps.playwright.outputs.version }}
 
-      - name: Test
-        run: pnpm test
-
-      - name: Build
-        run: pnpm build
-
-      - name: Check hosting headers
-        run: pnpm check:hosting
-
       - name: Install Playwright browser
         run: pnpm exec playwright install --with-deps chromium
 
-      - name: E2E
-        run: pnpm test:e2e
+      - name: Verify (unit, types, build, hosting, e2e)
+        run: pnpm verify:full
 
       - name: Upload Playwright report
         if: failure()

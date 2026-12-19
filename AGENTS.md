@@ -10,12 +10,12 @@ Coursewright is a client-only React SPA that turns a Course Blueprint JSON into 
 - `pnpm test` — Vitest, currently 232 tests.
   - Single file: `pnpm test src/lib/validate.test.ts`
   - Single test: `pnpm test -t "имя теста"`
+- `pnpm verify` — runs the full local/CI gate via `scripts/verify.mjs`: Vitest, `tsc --noEmit`, Vite production build, then `check:hosting`. `pnpm verify:full` (`node scripts/verify.mjs --e2e`) also runs Playwright. The script invokes local `node_modules` binaries with `process.execPath`, so it works without `pnpm` on PATH, checks Node against `engines.node` (>=22.12.0), and gives Russian errors; CI runs `pnpm verify:full` instead of separate steps.
 - `pnpm test:e2e` — Playwright against a production build. `scripts/e2e-server.mjs` builds with fake Supabase env vars (so the login forms render) and serves on `http://127.0.0.1:4173`; nineteen tests cover the guest flow, import validation and quality advice, KaTeX formula rendering, login tabs and Russian errors, the AI provider switch, connection check and key forgetting, responsive widths, and the offline shell. Needs `pnpm exec playwright install chromium` once; CI installs it and uploads `test-results/` on failure.
 - `pnpm serve` — serves `dist` at `http://127.0.0.1:4173` with SPA fallback to `index.html`. `pnpm preview` is Vite's own preview server.
 - `pnpm check:hosting` — verifies that CSP in `public/_headers`, `vercel.json` and the meta tag in built `dist/index.html` match, still allow `connect-src https:` (any OpenAI-compatible provider with a user key), `http://localhost:*` / `http://127.0.0.1:*` (Ollama, LM Studio) and `https://*.supabase.co`, and include `worker-src` / `manifest-src`; also checks `dist/sw.js`, the manifest, icon sizes and `no-cache` rules. Run `pnpm build` first; it is also a CI step.
-- Windows launcher: `pwsh -ExecutionPolicy Bypass -File .\start.ps1` (`-Dev`, `-Port 8080`, `-NoBrowser`). It invokes Vite directly, so it does not run `tsc`; use `pnpm build` for a full typechecked build.
-- If pnpm 10+ blocks esbuild's install script, run `pnpm approve-builds` (`pnpm-workspace.yaml` already lists `esbuild`). If `pnpm` is not on PATH, `start.ps1` falls back to Node/pnpm under `~/.dsh/dsh-runtimes/...`.
-- CI is `.github/workflows/ci.yml` (tests + build); GitHub Pages deploy is `.github/workflows/deploy-pages.yml`. Hosting configs: `netlify.toml`, `vercel.json`, `public/_headers`; guide in `docs/HOSTING.md`.
+- Windows launcher: `pwsh -ExecutionPolicy Bypass -File .\start.ps1` (`-Dev`, `-Port 8080`, `-NoBrowser`, `-Check`, `-Check -E2E`). It checks Node.js 22.12+, runs `tsc --noEmit` before the production Vite build, and `-Check` delegates to `scripts/verify.mjs` (`-E2E` adds Playwright). If pnpm 10+ blocks esbuild's install script, run `pnpm approve-builds` (`pnpm-workspace.yaml` already lists `esbuild`). If `pnpm` is not on PATH, `start.ps1` falls back to Node/pnpm under `~/.dsh/dsh-runtimes/...`; `verify.mjs` does not need pnpm at all.
+- CI is `.github/workflows/ci.yml` (installs Chromium then runs `pnpm verify:full`); GitHub Pages deploy is `.github/workflows/deploy-pages.yml`. Hosting configs: `netlify.toml`, `vercel.json`, `public/_headers`; guide in `docs/HOSTING.md`.
 
 ## Layout
 
@@ -33,6 +33,7 @@ Coursewright is a client-only React SPA that turns a Course Blueprint JSON into 
 - `src/types.ts` — Course Blueprint and persisted app-state types.
 - `public/schema/course-blueprint-v1.json` — public JSON Schema. `README.md` and the `#/format` page document the same format.
 - `scripts/serve.mjs` — static server used by `pnpm serve` and `start.ps1`.
+- `scripts/verify.mjs` — local/CI gate: Vitest, `tsc --noEmit`, Vite build, `check:hosting`, optionally Playwright (`--e2e`). Used by `pnpm verify` / `pnpm verify:full`, `start.ps1 -Check`, and CI.
 - `docs/HOSTING.md` — deployment guide; `netlify.toml`, `vercel.json`, `public/_headers` hold host configs and security headers.
 - `dist/` is generated and gitignored; edit `src/`, not `dist/`.
 
