@@ -16,7 +16,7 @@ export function PwaUpdateToast({
       className="fixed inset-x-4 bottom-4 z-[60] flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface p-3.5 sm:inset-x-auto sm:left-4 sm:max-w-sm"
     >
       <p className="min-w-0 flex-1 text-sm leading-snug text-ink">
-        Доступна новая версия Coursewright.
+        Доступна новая версия поинтер.
       </p>
       <div className="flex shrink-0 gap-2">
         <button

@@ -7,7 +7,7 @@ import {
   type AiProviderId,
 } from './aiProviders';
 
-const SETTINGS_KEY = 'coursewright/ai/v1';
+const SETTINGS_KEY = 'pointer/ai/v1';
 const LEGACY_SETTINGS_KEY = 'coursewright/openrouter/v1';
 
 const RETIRED_MODELS = new Set(['google/gemini-2.0-flash-exp:free']);

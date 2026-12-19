@@ -11,6 +11,23 @@ function linkClass(active: boolean): string {
   ].join(' ');
 }
 
+function MoonGlyph() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />
+    </svg>
+  );
+}
+
+function SunGlyph() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+    </svg>
+  );
+}
+
 export function Header({
   route,
   user = null,
@@ -33,22 +50,11 @@ export function Header({
   }
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-surface pt-[env(safe-area-inset-top)]">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 px-5 sm:flex-nowrap sm:px-8">
-        <a
-          href="#/"
-          className="order-1 flex h-14 min-w-0 items-center gap-2.5"
-          aria-label="Coursewright — на главную"
-        >
+      <div className="mx-auto flex h-11 max-w-6xl flex-wrap items-center justify-between gap-x-6 px-5 sm:flex-nowrap sm:px-8">
+        <a href="#/" className="flex min-w-0 items-center" aria-label="поинтер — на главную">
           <Logo />
-          <span className="truncate text-[15px] font-medium tracking-tight text-ink">coursewright</span>
         </a>
 
-        <a
-          href="#/import"
-          className="order-2 hidden min-h-11 items-center rounded-lg bg-accent px-3.5 text-sm font-medium text-on-accent transition hover:bg-accent-strong md:inline-flex md:order-3"
-        >
-          Добавить курс
-        </a>
 
         <nav
           className="order-3 hidden w-full items-center gap-6 md:order-2 md:flex md:w-auto"
@@ -59,9 +65,6 @@ export function Header({
           </a>
           <a href="#/schedule" className={linkClass(route.name === 'schedule')} aria-current={route.name === 'schedule' ? 'page' : undefined}>
             Расписание
-          </a>
-          <a href="#/ai" className={linkClass(route.name === 'ai')} aria-current={route.name === 'ai' ? 'page' : undefined}>
-            AI
           </a>
           <a href="#/format" className={linkClass(route.name === 'format')} aria-current={route.name === 'format' ? 'page' : undefined}>
             Формат
@@ -75,7 +78,7 @@ export function Header({
             className={`${linkClass(false)} cursor-pointer`}
             aria-label={nextTheme === 'dark' ? 'Включить тёмную тему' : 'Включить светлую тему'}
           >
-            {nextTheme === 'dark' ? 'Тёмная тема' : 'Светлая тема'}
+            {nextTheme === 'dark' ? <MoonGlyph /> : <SunGlyph />}
           </button>
           {authEnabled && (
             <a

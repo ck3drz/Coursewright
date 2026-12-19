@@ -21,13 +21,13 @@ export function InstallCard({ pwa }: { pwa: PwaState }) {
     <section className="rounded-xl border border-line bg-surface p-5 sm:p-6">
       <h2 className="font-display text-lg">Приложение</h2>
       <p className="mt-2 text-sm leading-relaxed text-muted">
-        Coursewright можно установить на устройство: отдельная иконка, окно без адресной строки
+        поинтер можно установить на устройство: отдельная иконка, окно без адресной строки
         и работа без интернета. Курсы, прогресс и заметки остаются в этом браузере.
       </p>
 
       {pwa.needRefresh && (
         <div className="mt-4 rounded-lg border border-accent/40 bg-accent-soft/40 p-3.5">
-          <p className="text-sm text-ink">Доступна новая версия Coursewright.</p>
+          <p className="text-sm text-ink">Доступна новая версия поинтер.</p>
           <p className="mt-1 text-xs leading-relaxed text-muted">
             Обновление перезагрузит страницу. Незавершённый тест начнётся заново.
           </p>

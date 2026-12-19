@@ -6,7 +6,7 @@ export interface AuthUser {
   email: string;
 }
 
-export const AUTH_ERROR_KEY = 'coursewright/auth-error';
+export const AUTH_ERROR_KEY = 'pointer/auth-error';
 
 /** Supabase по умолчанию разрешает 6 символов; 8 — наш минимум. */
 export const MIN_PASSWORD_LENGTH = 8;

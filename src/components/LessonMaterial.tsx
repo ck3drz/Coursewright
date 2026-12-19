@@ -269,7 +269,7 @@ export function LessonMaterial({
               Собрать с помощью BYOK
             </p>
             <p className="mt-1 max-w-lg text-[11px] leading-relaxed text-muted">
-              Coursewright отправит в {provider.label} план курса и этот урок, а ответ сразу
+              поинтер отправит в {provider.label} план курса и этот урок, а ответ сразу
               вставит в материал. Ключ остаётся в браузере.
             </p>
           </div>

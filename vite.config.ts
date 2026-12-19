@@ -79,8 +79,8 @@ export default defineConfig(({ mode }) => {
         includeAssets: ['apple-touch-icon-180x180.png'],
         manifest: {
           id: './',
-          name: 'Coursewright — трекер курсов',
-          short_name: 'Coursewright',
+          name: 'поинтер — трекер курсов',
+          short_name: 'поинтер',
           description:
             'Личный трекер курсов: план, уроки, прогресс и заметки по формату Course Blueprint.',
           lang: 'ru',

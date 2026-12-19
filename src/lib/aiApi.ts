@@ -428,7 +428,7 @@ export async function chatCompletion(
 
   if (provider.id === 'openrouter' && typeof window !== 'undefined') {
     headers['HTTP-Referer'] = window.location.origin;
-    headers['X-Title'] = 'Coursewright';
+    headers['X-Title'] = 'поинтер';
   }
 
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;

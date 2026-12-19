@@ -1,9 +1,9 @@
 import type { AppState } from '../types';
 import { loadState, saveState, STORAGE_KEY, type StorageLike } from './store';
 
-const FIRST_ACCOUNT_KEY = 'coursewright/sync/first-account';
-const ACCOUNT_STATE_PREFIX = 'coursewright/state/v1/account/';
-const BASE_STATE_PREFIX = 'coursewright/sync/base/';
+const FIRST_ACCOUNT_KEY = 'pointer/sync/first-account';
+const ACCOUNT_STATE_PREFIX = 'pointer/state/v1/account/';
+const BASE_STATE_PREFIX = 'pointer/sync/base/';
 
 function browserStorage(): StorageLike | undefined {
   return typeof window === 'undefined' ? undefined : window.localStorage;

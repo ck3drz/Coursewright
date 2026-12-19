@@ -47,7 +47,7 @@ describe('theme', () => {
   });
 
   it('использует отдельный ключ, не трогая библиотеку', () => {
-    expect(THEME_STORAGE_KEY).toBe('coursewright/theme/v1');
-    expect(THEME_STORAGE_KEY).not.toBe('coursewright/state/v1');
+    expect(THEME_STORAGE_KEY).toBe('pointer/theme/v1');
+    expect(THEME_STORAGE_KEY).not.toBe('pointer/state/v1');
   });
 });
