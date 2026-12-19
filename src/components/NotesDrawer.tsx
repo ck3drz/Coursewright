@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CustomBlock } from '../types';
 import { Markdown } from './Markdown';
 import {
@@ -18,6 +18,10 @@ interface NotesDrawerProps {
   onNoteChange: (note: string) => void;
   onAddBlock: (title: string, content: string) => void;
   onDeleteBlock: (blockId: string) => void;
+  showNoteHint?: boolean;
+  showNoteSaved?: boolean;
+  onDismissNoteHint?: () => void;
+  onDismissNoteSaved?: () => void;
 }
 
 export function NotesDrawer({
@@ -29,9 +33,14 @@ export function NotesDrawer({
   onNoteChange,
   onAddBlock,
   onDeleteBlock,
+  showNoteHint = false,
+  showNoteSaved = false,
+  onDismissNoteHint,
+  onDismissNoteSaved,
 }: NotesDrawerProps) {
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
+  const noteRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -84,13 +93,46 @@ export function NotesDrawer({
             type="button"
             onClick={onClose}
             aria-label="Закрыть панель"
-            className="rounded-full border border-line bg-surface p-2 text-muted transition hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface text-muted transition hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
           >
             <CloseIcon className="h-4 w-4" />
           </button>
         </header>
 
         <div className="flex-1 space-y-7 overflow-y-auto px-5 py-5">
+          {showNoteHint && (
+            <aside
+              aria-label="Подсказка по заметкам"
+              className="rounded-xl border border-accent/25 bg-accent-soft/40 p-3.5 text-sm"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <p className="font-medium text-ink">
+                  Можно сохранить мысль прямо рядом с материалом.
+                </p>
+                {onDismissNoteHint && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onDismissNoteHint();
+                      noteRef.current?.focus();
+                    }}
+                    aria-label="Закрыть подсказку"
+                    className="-mr-1 -mt-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-surface hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                  >
+                    <CloseIcon className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => noteRef.current?.focus()}
+                className="mt-2 inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-3.5 py-2 text-xs font-medium text-on-accent transition hover:bg-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+              >
+                Добавить заметку
+              </button>
+            </aside>
+          )}
+
           <section>
             <label
               htmlFor="course-note"
@@ -100,6 +142,7 @@ export function NotesDrawer({
               Заметки к курсу
             </label>
             <textarea
+              ref={noteRef}
               id="course-note"
               value={note}
               onChange={(event) => onNoteChange(event.target.value)}
@@ -108,6 +151,33 @@ export function NotesDrawer({
               className="mt-2 w-full resize-y rounded-xl border border-line bg-surface px-3 py-2.5 text-sm leading-relaxed text-ink placeholder:text-muted/70 focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15"
             />
             <p className="mt-1 text-[11px] text-muted">Сохраняется автоматически в этом браузере.</p>
+            {showNoteSaved && (
+              <div
+                role="status"
+                className="mt-3 rounded-xl border border-accent/25 bg-accent-soft/35 p-3 text-xs leading-relaxed text-ink"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <p className="font-medium">Заметка сохранена</p>
+                  {onDismissNoteSaved && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onDismissNoteSaved();
+                        noteRef.current?.focus();
+                      }}
+                      aria-label="Закрыть подтверждение"
+                      className="-mr-1 -mt-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-surface hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                    >
+                      <CloseIcon className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+                <p className="mt-0.5 text-muted">
+                  Она будет доступна вместе с курсом на этом устройстве и синхронизируется после
+                  входа в аккаунт.
+                </p>
+              </div>
+            )}
           </section>
 
           <section>

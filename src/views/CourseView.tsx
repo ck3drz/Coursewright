@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Course, CourseProgress, CourseTerm } from '../types';
 import {
   courseStats,
+  flattenCourse,
   formatMinutes,
   lessonKey,
   moduleStats,
@@ -11,10 +12,15 @@ import { TYPE_LABEL, TYPE_STYLE } from '../lib/lessonTypes';
 import { courseToJson, courseToMarkdown, safeFileName } from '../lib/export';
 import { downloadText } from '../lib/download';
 import { lessonHref } from '../lib/routes';
+import { plural } from '../lib/text';
+import type { OnboardingState } from '../lib/onboarding';
+import { DEMO_COURSE_ID } from '../data/demo';
 import { Markdown } from '../components/Markdown';
 import { NotesDrawer } from '../components/NotesDrawer';
 import { ProgressRing } from '../components/Progress';
 import { TermPanel } from '../components/TermPanel';
+import { OnboardingChecklist } from '../components/OnboardingChecklist';
+import { DemoNotice } from '../components/DemoNotice';
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -35,6 +41,12 @@ interface CourseViewProps {
   onDeleteBlock: (blockId: string) => void;
   term?: CourseTerm;
   onTermChange: (term: CourseTerm | null) => void;
+  onboarding?: OnboardingState;
+  onSkipOnboarding: () => void;
+  onDismissNoteHint: () => void;
+  onDismissNoteConfirmation: () => void;
+  showImportResult?: boolean;
+  onDismissImportResult?: () => void;
 }
 
 export function CourseView({
@@ -45,11 +57,26 @@ export function CourseView({
   onDeleteBlock,
   term,
   onTermChange,
+  onboarding,
+  onSkipOnboarding,
+  onDismissNoteHint,
+  onDismissNoteConfirmation,
+  showImportResult = false,
+  onDismissImportResult,
 }: CourseViewProps) {
   const stats = courseStats(course, progress);
   const next = nextLesson(course, progress);
   const blocks = progress?.blocks ?? [];
+  const firstLesson = flattenCourse(course)[0];
+  const firstLessonHref = firstLesson
+    ? lessonHref(course.id, firstLesson.moduleIndex, firstLesson.lessonIndex)
+    : undefined;
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const onboardingActive = onboarding?.status === 'in_progress';
+  const isDemo = course.source === 'demo' || course.id === DEMO_COURSE_ID;
+  const minutesTotal = stats.minutesTotal;
+  const lessonsTotal = stats.total;
+  const modulesTotal = course.modules.length;
 
   function exportJson() {
     downloadText(`${safeFileName(course.title)}.course.json`, courseToJson(course), 'application/json');
@@ -84,6 +111,46 @@ export function CourseView({
           )}
         </button>
       </div>
+
+      {isDemo && (
+        <div className="mt-5 max-w-2xl">
+          <DemoNotice />
+        </div>
+      )}
+
+      {showImportResult && (
+        <section
+          aria-label="Курс импортирован"
+          className="mt-5 rounded-xl border border-accent/30 bg-accent-soft/35 p-4 sm:p-5"
+        >
+          <h2 className="font-display text-lg leading-snug text-ink">Курс импортирован</h2>
+          <p className="mt-1 text-xs leading-relaxed text-muted">
+            {lessonsTotal} {plural(lessonsTotal, ['урок', 'урока', 'уроков'])} · {modulesTotal}{' '}
+            {plural(modulesTotal, ['модуль', 'модуля', 'модулей'])} ·{' '}
+            {formatMinutes(minutesTotal)}
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {firstLessonHref && (
+              <a
+                href={firstLessonHref}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-on-accent transition hover:bg-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+              >
+                Открыть первый урок
+                <ArrowRightIcon className="h-4 w-4" />
+              </a>
+            )}
+            {onDismissImportResult && (
+              <button
+                type="button"
+                onClick={onDismissImportResult}
+                className="inline-flex min-h-11 items-center justify-center rounded-lg border border-line bg-surface px-4 py-2 text-sm font-medium text-ink transition hover:border-accent/40"
+              >
+                Посмотреть курс
+              </button>
+            )}
+          </div>
+        </section>
+      )}
 
       <header className="mt-5">
         <div className="flex flex-wrap items-center gap-2 text-[10px] text-muted">
@@ -139,6 +206,15 @@ export function CourseView({
 
       <div className="mt-8 grid grid-cols-1 items-start gap-10 xl:grid-cols-[minmax(0,1fr)_19rem]">
         <div className="min-w-0">
+          {onboarding && onboardingActive && (
+            <div className="mb-8">
+              <OnboardingChecklist
+                state={onboarding}
+                onSkip={onSkipOnboarding}
+                firstLessonHref={firstLessonHref}
+              />
+            </div>
+          )}
           {course.modules.map((module, moduleIndex) => {
             const moduleProgress = moduleStats(course, moduleIndex, progress);
             return (
@@ -380,6 +456,20 @@ export function CourseView({
         onNoteChange={onCourseNoteChange}
         onAddBlock={onAddBlock}
         onDeleteBlock={onDeleteBlock}
+        showNoteHint={Boolean(
+          onboardingActive &&
+            onboarding &&
+            !onboarding.steps['add-note'] &&
+            !onboarding.noteHintDismissed,
+        )}
+        showNoteSaved={Boolean(
+          onboardingActive &&
+            onboarding &&
+            onboarding.steps['add-note'] &&
+            !onboarding.noteConfirmationDismissed,
+        )}
+        onDismissNoteHint={onDismissNoteHint}
+        onDismissNoteSaved={onDismissNoteConfirmation}
       />
     </div>
   );

@@ -3,6 +3,7 @@ import { plural } from './text';
 export interface SkeletonPromptInput {
   topic: string;
   audience?: string;
+  goal?: string;
   duration?: string;
   hoursPerWeek?: string;
 }
@@ -82,13 +83,15 @@ function volumeLine(duration: string, hoursPerWeek: string): string {
 export function buildSkeletonPrompt(input: SkeletonPromptInput): string {
   const topic = input.topic.trim();
   const audience = input.audience?.trim() || 'не указана';
+  const goal = input.goal?.trim();
   const duration = input.duration?.trim() || 'не указан';
   const hours = input.hoursPerWeek?.trim() || 'не указано';
+  const goalLine = goal ? `\nЦель обучения: ${goal}.` : '';
 
   return SKELETON_PROMPT_TEXT.replace('«ТЕМА КУРСА»', `«${topic}»`)
     .replace(
       'Кому: АУДИТОРИЯ. Срок: СРОК. Сколько времени в неделю: ЧАСЫ.',
-      `Кому: ${audience}. Срок: ${duration}. Сколько времени в неделю: ${hours}.`,
+      `Кому: ${audience}. Срок: ${duration}. Сколько времени в неделю: ${hours}.${goalLine}`,
     )
     .replace(
       'Объём: посчитай его сам — срок × время в неделю.',
