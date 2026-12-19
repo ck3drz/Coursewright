@@ -34,6 +34,39 @@ export function ImportView({ onImport }: { onImport: (course: CourseBlueprint) =
         соберём страницу. Файл никуда не отправляется — всё происходит в браузере.
       </p>
 
+      <section
+        aria-label="Как импортировать курс"
+        className="mt-6 rounded-xl border border-line bg-surface p-4 sm:p-5"
+      >
+        <p className="text-[10px] text-muted">Как импортировать курс</p>
+        <ol className="mt-3 grid gap-2.5 text-xs leading-relaxed text-muted sm:grid-cols-2 lg:grid-cols-4">
+          <li className="flex items-start gap-2">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[10px] font-medium text-accent">
+              1
+            </span>
+            <span>Скопируйте JSON курса из ответа нейросети или возьмите демо.</span>
+          </li>
+          <li className="flex items-start gap-2">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[10px] font-medium text-accent">
+              2
+            </span>
+            <span>Вставьте JSON в поле ниже или загрузите файл.</span>
+          </li>
+          <li className="flex items-start gap-2">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[10px] font-medium text-accent">
+              3
+            </span>
+            <span>Дождитесь статуса «Валиден» — ошибки покажутся рядом с полем.</span>
+          </li>
+          <li className="flex items-start gap-2">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[10px] font-medium text-accent">
+              4
+            </span>
+            <span>Нажмите «Импортировать курс» и откройте первый урок.</span>
+          </li>
+        </ol>
+      </section>
+
       <div className="mt-8 grid items-start gap-6 lg:grid-cols-[1.1fr_0.9fr]">
         <ImportPanel demoJson={demoJson} onImport={onImport} />
 

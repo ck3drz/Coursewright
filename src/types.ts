@@ -103,6 +103,7 @@ export type Route =
   | { name: 'import' }
   | { name: 'ai' }
   | { name: 'format' }
+  | { name: 'help' }
   | { name: 'demo' }
   | { name: 'login' }
   | { name: 'account' }

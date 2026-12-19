@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import type { AppState, Course, CourseBlueprint, Route, CourseTerm } from './types';
+import { useEffect, useRef, useState } from 'react';
+import type { AppState, Course, CourseBlueprint, CourseProgress, CourseTerm, Route } from './types';
 import { createCourse, emptyProgress, loadState, saveState, touchCourse } from './lib/store';
 import { accountStateKey, loadAccountState } from './lib/syncStorage';
 import { useCloudSync } from './lib/useCloudSync';
@@ -7,13 +7,28 @@ import type { LessonPatch } from './lib/lessonMaterial';
 import { scheduleKey } from './lib/schedule';
 import { AUTH_ERROR_KEY, describeAuthError, readAuthError } from './lib/auth';
 import { useAuth } from './lib/useAuth';
-import { createDemoCourse, DEMO_COURSE_ID } from './data/demo';
+import {
+  beginOnboarding,
+  chooseOnboardingPath,
+  checklistProgress,
+  dismissOnboardingHint,
+  loadOnboarding,
+  markOnboardingStep,
+  saveOnboarding,
+  skipOnboarding,
+  type OnboardingPath,
+  type OnboardingState,
+  type OnboardingStep,
+} from './lib/onboarding';
+import { emptyDemoState, loadDemoState, saveDemoState, type DemoState } from './lib/demoState';
+import { DEMO_COURSE_ID } from './data/demo';
 import { Header } from './components/Header';
 import { CourseSidebar } from './components/CourseSidebar';
 import { MobileNav } from './components/MobileNav';
 import { Footer } from './components/Footer';
 import { AboutView } from './views/AboutView';
 import { LandingView } from './views/LandingView';
+import { OnboardingStartView } from './components/OnboardingStartView';
 import { DashboardView } from './views/DashboardView';
 import { ScheduleView } from './views/ScheduleView';
 import { ImportView } from './views/ImportView';
@@ -21,10 +36,12 @@ import { AiGenerateView } from './views/AiGenerateView';
 import { CourseView } from './views/CourseView';
 import { LessonView } from './views/LessonView';
 import { FormatView } from './views/FormatView';
+import { HelpView } from './views/HelpView';
 import { LoginView } from './views/LoginView';
 import { AccountView } from './views/AccountView';
 import { SyncConflictDialog } from './components/SyncConflictDialog';
 import { PwaUpdateToast } from './components/PwaUpdateToast';
+import { CloseIcon } from './components/Icons';
 import { usePwaUpdate } from './lib/usePwaUpdate';
 
 function parseHash(hash: string): Route {
@@ -33,6 +50,7 @@ function parseHash(hash: string): Route {
   if (path === '/import') return { name: 'import' };
   if (path === '/ai') return { name: 'ai' };
   if (path === '/format') return { name: 'format' };
+  if (path === '/help') return { name: 'help' };
   if (path === '/schedule') return { name: 'schedule' };
   if (path === '/welcome') return { name: 'welcome' };
   if (path === '/about') return { name: 'about' };
@@ -78,11 +96,16 @@ function NotFoundView({ message }: { message?: string }) {
 
 export default function App() {
   const [state, setState] = useState<AppState>(() => loadState());
+  const [onboarding, setOnboarding] = useState<OnboardingState>(() => loadOnboarding());
+  const [demo, setDemo] = useState<DemoState | null>(() => loadDemoState());
+  const [importResultId, setImportResultId] = useState<string | null>(null);
+  const [onboardingNotice, setOnboardingNotice] = useState<string | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [activeUserId, setActiveUserId] = useState<string | null>(null);
   const [accountLoadError, setAccountLoadError] = useState<string | null>(null);
   const [localStorageError, setLocalStorageError] = useState<string | null>(null);
   const [accountLoadAttempt, setAccountLoadAttempt] = useState(0);
+  const onboardingStatusRef = useRef(onboarding.status);
   const [route, setRoute] = useState<Route>(() => {
     const authError = readAuthError(window.location.search);
     if (authError) {
@@ -139,50 +162,196 @@ export default function App() {
   }, [state, accountReady, activeUserId]);
 
   useEffect(() => {
+    saveOnboarding(onboarding);
+  }, [onboarding]);
+
+  useEffect(() => {
+    if (demo) saveDemoState(demo);
+  }, [demo]);
+
+  useEffect(() => {
+    if (onboardingStatusRef.current !== 'completed' && onboarding.status === 'completed') {
+      setOnboardingNotice(
+        'Обучение завершено. Вернуться к чеклисту или пройти его заново можно в разделе «Помощь».',
+      );
+    }
+    onboardingStatusRef.current = onboarding.status;
+  }, [onboarding.status]);
+
+  // Старые версии складывали демо-курс в настоящую библиотеку. Переносим его
+  // в отдельное демо-хранилище, чтобы он не смешивался с реальными курсами.
+  useEffect(() => {
     if (!accountReady) return;
+    const legacy = state.courses.find((course) => course.id === DEMO_COURSE_ID);
+    if (!legacy) return;
+    setDemo(
+      (prev) =>
+        prev ?? {
+          course: { ...legacy, source: 'demo' },
+          progress: state.progress[DEMO_COURSE_ID] ?? emptyProgress(),
+        },
+    );
+    setState((prev) => {
+      if (!prev.courses.some((course) => course.id === DEMO_COURSE_ID)) return prev;
+      const progress = { ...prev.progress };
+      delete progress[DEMO_COURSE_ID];
+      return {
+        ...prev,
+        courses: prev.courses.filter((course) => course.id !== DEMO_COURSE_ID),
+        progress,
+      };
+    });
+  }, [accountReady, state.courses, state.progress]);
+
+  useEffect(() => {
     const onHashChange = () => setRoute(parseHash(window.location.hash));
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
-  }, [accountReady]);
+  }, []);
 
   useEffect(() => {
     if (!accountReady) return;
     window.scrollTo({ top: 0, behavior: 'auto' });
-    if (route.name === 'course') {
-      setState((prev) => touchCourse(prev, route.id));
-    }
-    if (route.name === 'lesson') {
-      setState((prev) => touchCourse(prev, route.courseId));
-    }
     if (route.name === 'demo') {
-      handleOpenDemo();
+      openDemo();
+      return;
     }
+    if (route.name === 'course' || route.name === 'lesson') {
+      const courseId = route.name === 'course' ? route.id : route.courseId;
+      if (courseId === DEMO_COURSE_ID) ensureDemo();
+      touchActiveCourse(courseId);
+      advanceOnboarding('open-course');
+      if (route.name === 'lesson' && route.moduleIndex === 0 && route.lessonIndex === 0) {
+        advanceOnboarding('open-first-lesson');
+      }
+    }
+    if (route.name !== 'course') setImportResultId(null);
   }, [route, accountReady]);
 
+  function advanceOnboarding(step: OnboardingStep) {
+    setOnboarding((prev) => markOnboardingStep(prev, step));
+  }
 
-  function handleImport(blueprint: CourseBlueprint) {
+  function ensureDemo() {
+    setDemo((prev) => prev ?? emptyDemoState());
+  }
+
+  function touchActiveCourse(courseId: string) {
+    if (courseId === DEMO_COURSE_ID) {
+      setDemo((prev) => {
+        const current = prev ?? emptyDemoState();
+        return {
+          ...current,
+          progress: { ...current.progress, lastOpenedAt: Date.now() },
+        };
+      });
+      return;
+    }
+    setState((prev) => touchCourse(prev, courseId));
+  }
+
+  function openDemo() {
+    ensureDemo();
+    setOnboarding((prev) =>
+      prev.status === 'not_started' && state.courses.length === 0
+        ? chooseOnboardingPath(prev, 'demo')
+        : prev,
+    );
+    navigate(`/course/${DEMO_COURSE_ID}`);
+  }
+
+  function handleImport(
+    blueprint: CourseBlueprint,
+    options?: { openFirstLesson?: boolean; showResult?: boolean },
+  ) {
     const course = createCourse(blueprint, 'import');
     setState((prev) => ({
       ...prev,
       courses: [course, ...prev.courses],
       progress: { ...prev.progress, [course.id]: emptyProgress() },
     }));
-    navigate(`/course/${course.id}`);
+    setOnboarding((prev) =>
+      prev.status === 'not_started' && state.courses.length === 0
+        ? chooseOnboardingPath(prev, route.name === 'ai' ? 'ai' : 'import')
+        : prev,
+    );
+    setImportResultId(options?.showResult === false ? null : course.id);
+    navigate(
+      options?.openFirstLesson
+        ? `/course/${course.id}/lesson/0/0`
+        : `/course/${course.id}`,
+    );
   }
 
   function handleOpenDemo() {
-    const existing = state.courses.find((course) => course.id === DEMO_COURSE_ID);
-    if (existing) {
-      navigate(`/course/${existing.id}`);
+    openDemo();
+  }
+
+  function mostRecentCourse(): Course | undefined {
+    return [...state.courses].sort((a, b) => {
+      const aAt = state.progress[a.id]?.lastOpenedAt ?? a.createdAt;
+      const bAt = state.progress[b.id]?.lastOpenedAt ?? b.createdAt;
+      return bAt - aAt;
+    })[0];
+  }
+
+  function handleChoosePath(path: OnboardingPath) {
+    setOnboarding((prev) => chooseOnboardingPath(prev, path));
+    setOnboardingNotice(null);
+    if (path === 'ai') navigate('/ai');
+    else if (path === 'import') navigate('/import');
+    else openDemo();
+  }
+
+  function handleResumeOnboarding() {
+    setOnboardingNotice(null);
+    const recent = mostRecentCourse();
+    if (onboarding.path === 'demo') {
+      openDemo();
       return;
     }
-    const course = createDemoCourse();
-    setState((prev) => ({
-      ...prev,
-      courses: [course, ...prev.courses],
-      progress: { ...prev.progress, [course.id]: emptyProgress() },
-    }));
-    navigate(`/course/${course.id}`);
+    if (onboarding.steps['open-course'] && recent) {
+      navigate(`/course/${recent.id}`);
+      return;
+    }
+    if (onboarding.path === 'ai') navigate('/ai');
+    else if (onboarding.path === 'import') navigate('/import');
+    else if (recent) navigate(`/course/${recent.id}`);
+    else navigate('/');
+  }
+
+  function handleRestartOnboarding() {
+    setOnboarding(beginOnboarding());
+    setOnboardingNotice(null);
+    const recent = mostRecentCourse();
+    navigate(recent ? `/course/${recent.id}` : '/');
+  }
+
+  function handleSkipOnboarding() {
+    setOnboarding((prev) => skipOnboarding(prev));
+    setOnboardingNotice(
+      'Обучение пропущено. Его можно открыть позже в разделе «Помощь».',
+    );
+  }
+
+  function handleDismissLessonHint() {
+    setOnboarding((prev) => dismissOnboardingHint(prev, 'lessonHintDismissed'));
+  }
+
+  function handleDismissNoteHint() {
+    setOnboarding((prev) => dismissOnboardingHint(prev, 'noteHintDismissed'));
+  }
+
+  function handleDismissNoteConfirmation() {
+    setOnboarding((prev) => dismissOnboardingHint(prev, 'noteConfirmationDismissed'));
+  }
+
+  function handleInspectSync() {
+    setOnboarding((prev) => {
+      const dismissed = dismissOnboardingHint(prev, 'syncHintDismissed');
+      if (prev.path === 'demo') return dismissed;
+      return markOnboardingStep(dismissed, 'inspect-sync');
+    });
   }
 
   function handleDelete(course: Course) {
@@ -223,9 +392,32 @@ export default function App() {
     });
   }
 
-  function handleToggleDone(courseId: string, key: string, done: boolean) {
+  function updateDemoProgress(updater: (progress: CourseProgress) => CourseProgress) {
+    setDemo((prev) => {
+      const current = prev ?? emptyDemoState();
+      return { ...current, progress: updater(current.progress) };
+    });
+  }
+
+  function updateProgress(
+    courseId: string,
+    updater: (progress: CourseProgress) => CourseProgress,
+  ) {
+    if (courseId === DEMO_COURSE_ID) {
+      updateDemoProgress(updater);
+      return;
+    }
     setState((prev) => {
       const progress = prev.progress[courseId] ?? emptyProgress();
+      return {
+        ...prev,
+        progress: { ...prev.progress, [courseId]: updater(progress) },
+      };
+    });
+  }
+
+  function handleToggleDone(courseId: string, key: string, done: boolean) {
+    updateProgress(courseId, (progress) => {
       const nextDone = { ...progress.done };
       const nextDoneAt = { ...(progress.doneAt ?? {}) };
       if (done) {
@@ -235,85 +427,56 @@ export default function App() {
         delete nextDone[key];
         delete nextDoneAt[key];
       }
-      return {
-        ...prev,
-        progress: {
-          ...prev.progress,
-          [courseId]: { ...progress, done: nextDone, doneAt: nextDoneAt },
-        },
-      };
+      return { ...progress, done: nextDone, doneAt: nextDoneAt };
     });
+    if (done) advanceOnboarding('complete-lesson');
   }
 
   function handleSetTerm(courseId: string, term: CourseTerm | null) {
-    setState((prev) => {
-      const progress = prev.progress[courseId] ?? emptyProgress();
+    updateProgress(courseId, (progress) => {
       const next = { ...progress };
       if (term) next.term = term;
       else delete next.term;
-      return { ...prev, progress: { ...prev.progress, [courseId]: next } };
+      return next;
     });
   }
 
   function handleNoteChange(courseId: string, key: string, note: string) {
-    setState((prev) => {
-      const progress = prev.progress[courseId] ?? emptyProgress();
+    updateProgress(courseId, (progress) => {
       const notes = { ...progress.notes };
       if (note.trim()) notes[key] = note;
       else delete notes[key];
-      return {
-        ...prev,
-        progress: { ...prev.progress, [courseId]: { ...progress, notes } },
-      };
+      return { ...progress, notes };
     });
+    if (note.trim()) advanceOnboarding('add-note');
   }
 
   function handleCourseNote(courseId: string, courseNote: string) {
-    setState((prev) => {
-      const progress = prev.progress[courseId] ?? emptyProgress();
-      return {
-        ...prev,
-        progress: { ...prev.progress, [courseId]: { ...progress, courseNote } },
-      };
-    });
+    updateProgress(courseId, (progress) => ({ ...progress, courseNote }));
+    if (courseNote.trim()) advanceOnboarding('add-note');
   }
 
   function handleAddBlock(courseId: string, title: string, content: string) {
-    setState((prev) => {
-      const progress = prev.progress[courseId] ?? emptyProgress();
-      const block = {
-        id:
-          typeof crypto !== 'undefined' && 'randomUUID' in crypto
-            ? crypto.randomUUID()
-            : `block-${Date.now()}`,
-        title,
-        content,
-        createdAt: Date.now(),
-      };
-      return {
-        ...prev,
-        progress: {
-          ...prev.progress,
-          [courseId]: { ...progress, blocks: [...(progress.blocks ?? []), block] },
-        },
-      };
-    });
+    const block = {
+      id:
+        typeof crypto !== 'undefined' && 'randomUUID' in crypto
+          ? crypto.randomUUID()
+          : `block-${Date.now()}`,
+      title,
+      content,
+      createdAt: Date.now(),
+    };
+    updateProgress(courseId, (progress) => ({
+      ...progress,
+      blocks: [...(progress.blocks ?? []), block],
+    }));
   }
 
   function handleDeleteBlock(courseId: string, blockId: string) {
-    setState((prev) => {
-      const progress = prev.progress[courseId] ?? emptyProgress();
-      return {
-        ...prev,
-        progress: {
-          ...prev.progress,
-          [courseId]: {
-            ...progress,
-            blocks: (progress.blocks ?? []).filter((block) => block.id !== blockId),
-          },
-        },
-      };
-    });
+    updateProgress(courseId, (progress) => ({
+      ...progress,
+      blocks: (progress.blocks ?? []).filter((block) => block.id !== blockId),
+    }));
   }
 
   function handleQuizResult(
@@ -321,8 +484,7 @@ export default function App() {
     key: string,
     result: { score: number; passed: boolean },
   ) {
-    setState((prev) => {
-      const progress = prev.progress[courseId] ?? emptyProgress();
+    updateProgress(courseId, (progress) => {
       const previous = progress.quiz?.[key];
       const passed = Boolean(previous?.passed) || result.passed;
       const wasDone = Boolean(progress.done[key]);
@@ -341,11 +503,9 @@ export default function App() {
         passed && !wasDone
           ? { ...(progress.doneAt ?? {}), [key]: Date.now() }
           : progress.doneAt;
-      return {
-        ...prev,
-        progress: { ...prev.progress, [courseId]: { ...progress, quiz, done, doneAt } },
-      };
+      return { ...progress, quiz, done, doneAt };
     });
+    if (result.passed) advanceOnboarding('complete-lesson');
   }
 
   function handleApplyLesson(
@@ -354,50 +514,71 @@ export default function App() {
     lessonIndex: number,
     patch: LessonPatch,
   ) {
-    setState((prev) => ({
-      ...prev,
-      courses: prev.courses.map((course) => {
-        if (course.id !== courseId) return course;
+    const apply = (course: Course): Course => ({
+      ...course,
+      modules: course.modules.map((module, mi) => {
+        if (mi !== moduleIndex) return module;
         return {
-          ...course,
-          modules: course.modules.map((module, mi) => {
-            if (mi !== moduleIndex) return module;
+          ...module,
+          lessons: module.lessons.map((lesson, li) => {
+            if (li !== lessonIndex) return lesson;
             return {
-              ...module,
-              lessons: module.lessons.map((lesson, li) => {
-                if (li !== lessonIndex) return lesson;
-                return {
-                  ...lesson,
-                  content: patch.content,
-                  ...(patch.resources ? { resources: patch.resources } : {}),
-                  ...(patch.quiz ? { quiz: patch.quiz } : {}),
-                };
-              }),
+              ...lesson,
+              content: patch.content,
+              ...(patch.resources ? { resources: patch.resources } : {}),
+              ...(patch.quiz ? { quiz: patch.quiz } : {}),
             };
           }),
         };
       }),
+    });
+    if (courseId === DEMO_COURSE_ID) {
+      setDemo((prev) => (prev ? { ...prev, course: apply(prev.course) } : prev));
+      return;
+    }
+    setState((prev) => ({
+      ...prev,
+      courses: prev.courses.map((course) => (course.id === courseId ? apply(course) : course)),
     }));
   }
 
+  const progressFor = (courseId: string): CourseProgress | undefined =>
+    courseId === DEMO_COURSE_ID ? demo?.progress : state.progress[courseId];
+
   const activeCourse =
     route.name === 'course'
-      ? state.courses.find((course) => course.id === route.id)
+      ? route.id === DEMO_COURSE_ID
+        ? demo?.course
+        : state.courses.find((course) => course.id === route.id)
       : route.name === 'lesson'
-        ? state.courses.find((course) => course.id === route.courseId)
+        ? route.courseId === DEMO_COURSE_ID
+          ? demo?.course
+          : state.courses.find((course) => course.id === route.courseId)
         : undefined;
+  const activeProgress = activeCourse ? progressFor(activeCourse.id) : undefined;
   const courseWorkspace =
     (route.name === 'course' || route.name === 'lesson') && activeCourse ? activeCourse : null;
 
   const lessonRoute = route.name === 'lesson' ? route : null;
   const lessonCourse = lessonRoute
-    ? state.courses.find((course) => course.id === lessonRoute.courseId)
+    ? lessonRoute.courseId === DEMO_COURSE_ID
+      ? demo?.course
+      : state.courses.find((course) => course.id === lessonRoute.courseId)
     : undefined;
   const lessonExists = Boolean(
     lessonCourse &&
       lessonRoute &&
       lessonCourse.modules[lessonRoute.moduleIndex]?.lessons[lessonRoute.lessonIndex],
   );
+  const syncTraining =
+    onboarding.status === 'in_progress' &&
+    onboarding.path !== 'demo' &&
+    !onboarding.syncHintDismissed;
+  const onboardingProgress = checklistProgress(onboarding);
+  const showStartView =
+    route.name === 'library' &&
+    state.courses.length === 0 &&
+    (onboarding.status === 'not_started' || onboarding.status === 'in_progress');
 
   return (
     <div className={`flex min-h-dvh flex-col pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-0 ${courseWorkspace ? (sidebarCollapsed ? 'lg:pl-16' : 'lg:pl-72') : ''}`}>
@@ -406,7 +587,7 @@ export default function App() {
           <CourseSidebar
             courseTitle={courseWorkspace.title}
             course={lessonRoute ? courseWorkspace : undefined}
-            progress={state.progress[courseWorkspace.id]}
+            progress={activeProgress}
             current={
               lessonRoute
                 ? { moduleIndex: lessonRoute.moduleIndex, lessonIndex: lessonRoute.lessonIndex }
@@ -414,13 +595,38 @@ export default function App() {
             }
             collapsed={sidebarCollapsed}
             onToggle={() => setSidebarCollapsed((value) => !value)}
+            user={auth.user}
+            authEnabled={auth.configured}
+            syncStatus={sync.status}
+            syncError={sync.error}
+            offline={pwa.offline}
+            syncTraining={syncTraining}
+            onInspectSync={handleInspectSync}
           />
           <div className="lg:hidden">
-            <Header route={route} user={auth.user} authEnabled={auth.configured} />
+            <Header
+              route={route}
+              user={auth.user}
+              authEnabled={auth.configured}
+              syncStatus={sync.status}
+              syncError={sync.error}
+              offline={pwa.offline}
+              syncTraining={syncTraining}
+              onInspectSync={handleInspectSync}
+            />
           </div>
         </>
       ) : (
-        <Header route={route} user={auth.user} authEnabled={auth.configured} />
+        <Header
+          route={route}
+          user={auth.user}
+          authEnabled={auth.configured}
+          syncStatus={sync.status}
+          syncError={sync.error}
+          offline={pwa.offline}
+          syncTraining={syncTraining}
+          onInspectSync={handleInspectSync}
+        />
       )}
 
       <main className="flex-1">
@@ -459,15 +665,77 @@ export default function App() {
                 {sync.error}
               </p>
             )}
+            {onboardingNotice && (
+              <div
+                role="status"
+                className="mx-auto mt-4 flex max-w-5xl items-start justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-ink"
+              >
+                <p className="min-w-0 leading-relaxed">
+                  {onboardingNotice}{' '}
+                  <a
+                    href="#/help"
+                    onClick={() => setOnboardingNotice(null)}
+                    className="font-medium text-accent hover:underline"
+                  >
+                    Открыть «Помощь»
+                  </a>
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setOnboardingNotice(null)}
+                  aria-label="Закрыть уведомление об обучении"
+                  className="-mr-1 -mt-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-paper hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                >
+                  <CloseIcon className="h-4 w-4" />
+                </button>
+              </div>
+            )}
         {route.name === 'library' &&
           (state.courses.length === 0 ? (
-            <LandingView onOpenDemo={handleOpenDemo} hasCourses={state.courses.length > 0} />
+            showStartView ? (
+              <OnboardingStartView
+                state={onboarding}
+                onChoosePath={handleChoosePath}
+                onResume={handleResumeOnboarding}
+                onSkip={handleSkipOnboarding}
+              />
+            ) : (
+              <LandingView onOpenDemo={handleOpenDemo} hasCourses={state.courses.length > 0} />
+            )
           ) : (
-            <DashboardView
-              courses={state.courses}
-              progress={state.progress}
-              onDelete={handleDelete}
-            />
+            <>
+              {onboarding.status === 'in_progress' && (
+                <div className="mx-auto max-w-6xl px-5 pt-6 sm:px-8">
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3">
+                    <p className="min-w-0 text-xs leading-relaxed text-muted sm:text-sm">
+                      Обучение поинтеру: {onboardingProgress.done} из {onboardingProgress.total}{' '}
+                      шагов. Его можно продолжить с того места, где вы остановились.
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleResumeOnboarding}
+                        className="inline-flex min-h-11 items-center justify-center rounded-lg border border-accent/40 bg-surface px-3.5 py-2 text-xs font-medium text-accent transition hover:bg-accent-soft/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                      >
+                        Продолжить обучение
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleSkipOnboarding}
+                        className="inline-flex min-h-11 items-center rounded-lg px-2 text-xs text-muted underline decoration-line underline-offset-4 transition hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                      >
+                        Пропустить
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+              <DashboardView
+                courses={state.courses}
+                progress={state.progress}
+                onDelete={handleDelete}
+              />
+            </>
           ))}
 
         {route.name === 'schedule' && (
@@ -485,6 +753,15 @@ export default function App() {
         )}
 
         {route.name === 'about' && <AboutView />}
+
+        {route.name === 'help' && (
+          <HelpView
+            onboarding={onboarding}
+            hasCourses={state.courses.length > 0}
+            onResume={handleResumeOnboarding}
+            onRestart={handleRestartOnboarding}
+          />
+        )}
 
         {route.name === 'import' && <ImportView onImport={handleImport} />}
 
@@ -513,12 +790,18 @@ export default function App() {
             <CourseView
               key={activeCourse.id}
               course={activeCourse}
-              progress={state.progress[activeCourse.id]}
+              progress={activeProgress}
               onCourseNoteChange={(note) => handleCourseNote(activeCourse.id, note)}
               onAddBlock={(title, content) => handleAddBlock(activeCourse.id, title, content)}
               onDeleteBlock={(blockId) => handleDeleteBlock(activeCourse.id, blockId)}
-              term={state.progress[activeCourse.id]?.term}
+              term={activeProgress?.term}
               onTermChange={(term) => handleSetTerm(activeCourse.id, term)}
+              onboarding={onboarding}
+              onSkipOnboarding={handleSkipOnboarding}
+              onDismissNoteHint={handleDismissNoteHint}
+              onDismissNoteConfirmation={handleDismissNoteConfirmation}
+              showImportResult={importResultId === activeCourse.id}
+              onDismissImportResult={() => setImportResultId(null)}
             />
           ) : (
             <NotFoundView message="Курс не найден — возможно, он был удалён из этой библиотеки." />
@@ -529,7 +812,7 @@ export default function App() {
             <LessonView
               key={`${lessonCourse.id}-${lessonRoute.moduleIndex}-${lessonRoute.lessonIndex}`}
               course={lessonCourse}
-              progress={state.progress[lessonCourse.id]}
+              progress={progressFor(lessonCourse.id)}
               moduleIndex={lessonRoute.moduleIndex}
               lessonIndex={lessonRoute.lessonIndex}
               onToggleDone={(key, done) => handleToggleDone(lessonCourse.id, key, done)}
@@ -543,6 +826,11 @@ export default function App() {
                   patch,
                 )
               }
+              onboarding={onboarding}
+              onSkipOnboarding={handleSkipOnboarding}
+              onDismissLessonHint={handleDismissLessonHint}
+              onDismissNoteHint={handleDismissNoteHint}
+              onDismissNoteConfirmation={handleDismissNoteConfirmation}
             />
           ) : (
             <NotFoundView message="Урок не найден — возможно, курс изменился или был удалён." />

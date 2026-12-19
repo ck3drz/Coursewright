@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Course, CourseProgress } from '../types';
+import type { AuthUser } from '../lib/auth';
+import type { CloudSyncStatus } from '../lib/useCloudSync';
 import { isDone, lessonKey, moduleStats } from '../lib/plan';
 import { lessonHref } from '../lib/routes';
 import { TYPE_LABEL, TYPE_TINT } from '../lib/lessonTypes';
 import { Logo } from './Logo';
+import { CloudStatus } from './CloudStatus';
 import { BookIcon, CheckIcon, CodeIcon, SparkIcon } from './Icons';
 
 interface CourseSidebarProps {
@@ -13,6 +16,13 @@ interface CourseSidebarProps {
   current?: { moduleIndex: number; lessonIndex: number };
   collapsed: boolean;
   onToggle: () => void;
+  user?: AuthUser | null;
+  authEnabled?: boolean;
+  syncStatus?: CloudSyncStatus;
+  syncError?: string | null;
+  offline?: boolean;
+  syncTraining?: boolean;
+  onInspectSync?: () => void;
 }
 
 function ChevronIcon({ className, direction }: { className?: string; direction: 'down' | 'left' | 'right' }) {
@@ -168,6 +178,13 @@ export function CourseSidebar({
   current,
   collapsed,
   onToggle,
+  user = null,
+  authEnabled = false,
+  syncStatus = 'idle',
+  syncError = null,
+  offline = false,
+  syncTraining = false,
+  onInspectSync,
 }: CourseSidebarProps) {
   if (collapsed) {
     return (
@@ -254,6 +271,9 @@ export function CourseSidebar({
           <SideLink href="#/ai" icon={<SparkIcon className="h-4 w-4" />}>
             AI-режим
           </SideLink>
+          <SideLink href="#/help" active={false} icon={<BookIcon className="h-4 w-4" />}>
+            Помощь
+          </SideLink>
         </nav>
 
         <div className="mt-8 border-t border-line pt-6">
@@ -265,6 +285,18 @@ export function CourseSidebar({
         <p className="mt-8 text-[11px] leading-relaxed text-muted">
           Прогресс, заметки и блоки хранятся в этом браузере.
         </p>
+
+        <div className="mt-4 border-t border-line pt-4">
+          <CloudStatus
+            user={user}
+            authEnabled={authEnabled}
+            status={syncStatus}
+            error={syncError}
+            offline={offline}
+            training={syncTraining}
+            onInspect={onInspectSync}
+          />
+        </div>
       </div>
     </aside>
   );

@@ -160,6 +160,21 @@ export function AccountView({
         </div>
       )}
 
+      <section className="mt-5 rounded-xl border border-line bg-surface p-5 sm:p-6">
+        <h2 className="font-display text-lg">Помощь и обучение</h2>
+        <p className="mt-2 text-sm leading-relaxed text-muted">
+          Короткий чеклист освоения поинтера, повторный запуск обучения и ответы о хранении
+          данных.
+        </p>
+        <a
+          href="#/help"
+          className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-line px-4 py-2 text-sm text-ink transition hover:border-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+        >
+          Открыть раздел «Помощь»
+          <ArrowRightIcon className="h-3.5 w-3.5" />
+        </a>
+      </section>
+
       <div className="mt-5">
         <InstallCard pwa={pwa} />
       </div>

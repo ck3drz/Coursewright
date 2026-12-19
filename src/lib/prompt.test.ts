@@ -69,6 +69,21 @@ describe('buildSkeletonPrompt', () => {
     expect(prompt).not.toContain('примерно');
   });
 
+  it('добавляет цель обучения, если она указана', () => {
+    const prompt = buildSkeletonPrompt({
+      topic: 'Python',
+      audience: 'Новичкам',
+      goal: 'научиться писать скрипты',
+      duration: '4 недели',
+      hoursPerWeek: '2–3 часа',
+    });
+
+    expect(prompt).toContain('Цель обучения: научиться писать скрипты.');
+    expect(prompt).toContain(
+      'Кому: Новичкам. Срок: 4 недели. Сколько времени в неделю: 2–3 часа.',
+    );
+  });
+
   it('требует проект в финале и запрещает повторять названия', () => {
     const prompt = buildSkeletonPrompt({ topic: 'Python' });
 

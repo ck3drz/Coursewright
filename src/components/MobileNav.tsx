@@ -64,6 +64,9 @@ function MoreSheet({ onClose }: { onClose: () => void }) {
           <a href="#/format" onClick={onClose} className="flex min-h-12 items-center border-b border-line text-ink">
             Формат Course Blueprint
           </a>
+          <a href="#/help" onClick={onClose} className="flex min-h-12 items-center border-b border-line text-ink">
+            Помощь и обучение
+          </a>
           <a href="#/about" onClick={onClose} className="flex min-h-12 items-center border-b border-line text-ink">
             О проекте
           </a>

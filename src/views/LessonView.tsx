@@ -1,18 +1,23 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { Course, CourseProgress } from '../types';
 import { courseStats, flattenCourse, formatMinutes, lessonKey } from '../lib/plan';
 import { TYPE_LABEL, TYPE_STYLE } from '../lib/lessonTypes';
 import { courseHref, lessonHref } from '../lib/routes';
+import type { OnboardingState } from '../lib/onboarding';
+import { DEMO_COURSE_ID } from '../data/demo';
 import { Markdown } from '../components/Markdown';
 import { LessonMaterial } from '../components/LessonMaterial';
 import { Quiz } from '../components/Quiz';
 import { ProgressRing } from '../components/Progress';
+import { OnboardingChecklist } from '../components/OnboardingChecklist';
+import { DemoNotice } from '../components/DemoNotice';
 import type { LessonPatch } from '../lib/lessonMaterial';
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
   CheckIcon,
   ClockIcon,
+  CloseIcon,
   LessonTypeIcon,
   LinkIcon,
 } from '../components/Icons';
@@ -26,6 +31,11 @@ interface LessonViewProps {
   onNoteChange: (key: string, note: string) => void;
   onQuizComplete: (key: string, result: { score: number; passed: boolean }) => void;
   onApplyLesson: (patch: LessonPatch) => void;
+  onboarding?: OnboardingState;
+  onSkipOnboarding: () => void;
+  onDismissLessonHint: () => void;
+  onDismissNoteHint: () => void;
+  onDismissNoteConfirmation: () => void;
 }
 
 export function LessonView({
@@ -37,9 +47,16 @@ export function LessonView({
   onNoteChange,
   onQuizComplete,
   onApplyLesson,
+  onboarding,
+  onSkipOnboarding,
+  onDismissLessonHint,
+  onDismissNoteHint,
+  onDismissNoteConfirmation,
 }: LessonViewProps) {
   const module = course.modules[moduleIndex];
   const lesson = module?.lessons[lessonIndex];
+  const noteRef = useRef<HTMLTextAreaElement>(null);
+  const primaryRef = useRef<HTMLButtonElement>(null);
   if (!module || !lesson) return null;
 
   const key = lessonKey(moduleIndex, lessonIndex);
@@ -52,6 +69,29 @@ export function LessonView({
   const next = position >= 0 && position < lessons.length - 1 ? lessons[position + 1] : null;
   const backHref = courseHref(course.id);
   const nextHref = next ? lessonHref(course.id, next.moduleIndex, next.lessonIndex) : null;
+  const firstLessonHref = lessonHref(course.id, 0, 0);
+  const onboardingActive = onboarding?.status === 'in_progress';
+  const showLessonHint = Boolean(
+    onboardingActive &&
+      onboarding &&
+      !onboarding.lessonHintDismissed &&
+      !onboarding.steps['complete-lesson'] &&
+      !done,
+  );
+  const showNoteHint = Boolean(
+    onboardingActive &&
+      onboarding &&
+      !onboarding.steps['add-note'] &&
+      onboarding.steps['complete-lesson'] &&
+      !onboarding.noteHintDismissed,
+  );
+  const showNoteSaved = Boolean(
+    onboardingActive &&
+      onboarding &&
+      onboarding.steps['add-note'] &&
+      !onboarding.noteConfirmationDismissed,
+  );
+  const isDemo = course.source === 'demo' || course.id === DEMO_COURSE_ID;
   const primaryLabel = done
     ? next
       ? 'Дальше'
@@ -77,6 +117,42 @@ export function LessonView({
     return () => window.removeEventListener('keydown', onKey);
   }, [done, key, nextHref, backHref, onToggleDone]);
 
+  function dismissLessonHint() {
+    onDismissLessonHint();
+    primaryRef.current?.focus();
+  }
+
+  useEffect(() => {
+    if (!showLessonHint) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onDismissLessonHint();
+        primaryRef.current?.focus();
+      }
+    }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [showLessonHint, onDismissLessonHint]);
+
+  function dismissNoteHint() {
+    onDismissNoteHint();
+    noteRef.current?.focus();
+  }
+
+  useEffect(() => {
+    if (!showNoteHint) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onDismissNoteHint();
+        noteRef.current?.focus();
+      }
+    }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [showNoteHint, onDismissNoteHint]);
+
   return (
     <div className="mx-auto max-w-6xl px-5 py-8 sm:px-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -91,6 +167,12 @@ export function LessonView({
           Урок {position + 1} из {lessons.length}
         </span>
       </div>
+
+      {isDemo && (
+        <div className="mt-5 max-w-2xl">
+          <DemoNotice />
+        </div>
+      )}
 
       <header className="mt-7 max-w-3xl">
         <p className="text-[10px] text-muted">
@@ -112,9 +194,10 @@ export function LessonView({
             {formatMinutes(lesson.estimated_minutes)}
           </span>
           <button
+            ref={primaryRef}
             type="button"
             onClick={runPrimary}
-            className="ml-1 inline-flex items-center gap-2 rounded-full bg-accent px-4 py-1.5 text-xs font-medium text-on-accent transition hover:bg-accent-strong"
+            className="ml-1 inline-flex items-center gap-2 rounded-full bg-accent px-4 py-1.5 text-xs font-medium text-on-accent transition hover:bg-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
           >
             {done ? <ArrowRightIcon className="h-3.5 w-3.5" /> : <CheckIcon className="h-3.5 w-3.5" />}
             {primaryLabel}
@@ -133,6 +216,73 @@ export function LessonView({
           )}
         </div>
       </header>
+
+      {showLessonHint && (
+        <aside
+          aria-label="Подсказка к уроку"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              event.preventDefault();
+              dismissLessonHint();
+            }
+          }}
+          className="mt-6 max-w-3xl rounded-xl border border-accent/25 bg-accent-soft/35 p-4 text-sm"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-medium text-ink">Это страница урока</p>
+              <p className="mt-1 text-xs leading-relaxed text-muted">
+                Читайте материал, добавляйте заметки и отмечайте урок завершённым, когда будете
+                готовы.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={dismissLessonHint}
+              aria-label="Закрыть подсказку"
+              className="-mr-1 -mt-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-surface hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            >
+              <CloseIcon className="h-4 w-4" />
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={dismissLessonHint}
+            className="mt-2 inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-4 py-2 text-xs font-medium text-on-accent transition hover:bg-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+          >
+            Понятно
+          </button>
+        </aside>
+      )}
+
+      {done && (
+        <section
+          aria-label="Урок завершён"
+          aria-live="polite"
+          className="mt-6 max-w-3xl rounded-xl border border-accent/30 bg-accent-soft/35 p-4 sm:p-5"
+        >
+          <p className="font-display text-lg leading-snug text-ink">Урок завершён</p>
+          <p className="mt-1 text-xs text-muted">
+            Прогресс: {stats.done} из {stats.total}
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-muted">
+            {next ? (
+              <>Следующий шаг: {next.lesson.title}</>
+            ) : (
+              'Это последний урок курса. Можно вернуться к содержанию и повторить материал.'
+            )}
+          </p>
+          {next && (
+            <a
+              href={lessonHref(course.id, next.moduleIndex, next.lessonIndex)}
+              className="mt-3 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-xs font-medium text-on-accent transition hover:bg-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+            >
+              Открыть следующий урок
+              <ArrowRightIcon className="h-3.5 w-3.5" />
+            </a>
+          )}
+        </section>
+      )}
 
       <div className="mt-8 grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_17rem]">
         <div className="min-w-0">
@@ -188,6 +338,39 @@ export function LessonView({
           )}
 
           <section className="mt-4 rounded-xl border border-line bg-surface p-5">
+            {showNoteHint && (
+              <aside
+                aria-label="Подсказка по заметкам"
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') {
+                    event.preventDefault();
+                    dismissNoteHint();
+                  }
+                }}
+                className="mb-4 rounded-xl border border-accent/25 bg-accent-soft/40 p-3.5 text-sm"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <p className="font-medium text-ink">
+                    Можно сохранить мысль прямо рядом с материалом.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={dismissNoteHint}
+                    aria-label="Закрыть подсказку"
+                    className="-mr-1 -mt-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-surface hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                  >
+                    <CloseIcon className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => noteRef.current?.focus()}
+                  className="mt-2 inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-3.5 py-2 text-xs font-medium text-on-accent transition hover:bg-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+                >
+                  Добавить заметку
+                </button>
+              </aside>
+            )}
             <label
               htmlFor="lesson-note"
               className="text-[11px] text-muted"
@@ -195,6 +378,7 @@ export function LessonView({
               Заметка к уроку
             </label>
             <textarea
+              ref={noteRef}
               id="lesson-note"
               value={note}
               onChange={(event) => onNoteChange(key, event.target.value)}
@@ -203,6 +387,28 @@ export function LessonView({
               className="mt-2 w-full resize-y rounded-xl border border-line bg-paper/60 px-3 py-2.5 text-sm leading-relaxed text-ink placeholder:text-muted/70 focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15"
             />
             <p className="mt-1 text-[11px] text-muted">Сохраняется автоматически в этом браузере.</p>
+            {showNoteSaved && (
+              <div
+                role="status"
+                className="mt-3 rounded-xl border border-accent/25 bg-accent-soft/35 p-3 text-xs leading-relaxed text-ink"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <p className="font-medium">Заметка сохранена</p>
+                  <button
+                    type="button"
+                    onClick={onDismissNoteConfirmation}
+                    aria-label="Закрыть подтверждение"
+                    className="-mr-1 -mt-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-surface hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                  >
+                    <CloseIcon className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                <p className="mt-0.5 text-muted">
+                  Она будет доступна вместе с курсом на этом устройстве и синхронизируется после
+                  входа в аккаунт.
+                </p>
+              </div>
+            )}
           </section>
 
           <nav className="mt-6 grid gap-3 sm:grid-cols-2" aria-label="Навигация по урокам">
@@ -254,6 +460,14 @@ export function LessonView({
         </div>
 
         <aside className="space-y-4 xl:sticky xl:top-6">
+          {onboarding && onboardingActive && (
+            <OnboardingChecklist
+              state={onboarding}
+              onSkip={onSkipOnboarding}
+              firstLessonHref={firstLessonHref}
+            />
+          )}
+
           <div className="rounded-xl border border-line bg-surface p-5">
             <div className="flex items-center gap-4">
               <ProgressRing percent={stats.percent} size={80} stroke={6} />

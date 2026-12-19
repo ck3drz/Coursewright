@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import type { Route } from '../types';
 import type { AuthUser } from '../lib/auth';
+import type { CloudSyncStatus } from '../lib/useCloudSync';
 import { applyTheme, writeStoredTheme, type ThemeName } from '../lib/theme';
+import { CloudStatus } from './CloudStatus';
 import { Logo } from './Logo';
 
 function linkClass(active: boolean): string {
@@ -32,10 +34,20 @@ export function Header({
   route,
   user = null,
   authEnabled = false,
+  syncStatus = 'idle',
+  syncError = null,
+  offline = false,
+  syncTraining = false,
+  onInspectSync,
 }: {
   route: Route;
   user?: AuthUser | null;
   authEnabled?: boolean;
+  syncStatus?: CloudSyncStatus;
+  syncError?: string | null;
+  offline?: boolean;
+  syncTraining?: boolean;
+  onInspectSync?: () => void;
 }) {
   const inLibrary = route.name === 'library' || route.name === 'course' || route.name === 'lesson';
   const [theme, setTheme] = useState<ThemeName>(() =>
@@ -57,19 +69,42 @@ export function Header({
 
 
         <nav
-          className="order-3 hidden w-full items-center gap-6 md:order-2 md:flex md:w-auto"
+          className="order-3 hidden w-full items-center gap-4 md:order-2 md:flex md:w-auto lg:gap-6"
           aria-label="Основная навигация"
         >
-          <a href="#/" className={linkClass(inLibrary)} aria-current={inLibrary ? 'page' : undefined}>
+          <a
+            href="#/"
+            className={linkClass(inLibrary)}
+            aria-current={inLibrary ? 'page' : undefined}
+          >
             Курсы
           </a>
-          <a href="#/schedule" className={linkClass(route.name === 'schedule')} aria-current={route.name === 'schedule' ? 'page' : undefined}>
+          <a
+            href="#/schedule"
+            className={linkClass(route.name === 'schedule')}
+            aria-current={route.name === 'schedule' ? 'page' : undefined}
+          >
             Расписание
           </a>
-          <a href="#/format" className={linkClass(route.name === 'format')} aria-current={route.name === 'format' ? 'page' : undefined}>
+          <a
+            href="#/format"
+            className={linkClass(route.name === 'format')}
+            aria-current={route.name === 'format' ? 'page' : undefined}
+          >
             Формат
           </a>
-          <a href="#/about" className={linkClass(route.name === 'about')} aria-current={route.name === 'about' ? 'page' : undefined}>
+          <a
+            href="#/help"
+            className={linkClass(route.name === 'help')}
+            aria-current={route.name === 'help' ? 'page' : undefined}
+          >
+            Помощь
+          </a>
+          <a
+            href="#/about"
+            className={linkClass(route.name === 'about')}
+            aria-current={route.name === 'about' ? 'page' : undefined}
+          >
             О проекте
           </a>
           <button
@@ -91,6 +126,18 @@ export function Header({
             </a>
           )}
         </nav>
+
+        <div className="order-2 ml-auto flex shrink-0 items-center md:order-3 md:ml-0">
+          <CloudStatus
+            user={user}
+            authEnabled={authEnabled}
+            status={syncStatus}
+            error={syncError}
+            offline={offline}
+            training={syncTraining}
+            onInspect={onInspectSync}
+          />
+        </div>
       </div>
     </header>
   );
